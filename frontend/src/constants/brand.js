@@ -2,7 +2,7 @@
 export const BRAND = {
   name: "Продуктова Хатка",
   tagline: "Свіжі продукти. Домашній затишок.",
-  logo: "https://customer-assets.emergentagent.com/job_domashnia-lavka/artifacts/unlze1v4_ChatGPT%20Image%207%20%D0%B8%D1%8E%D0%BB.%202026%20%D0%B3.%2C%2022_54_03.png",
+  logo: "https://customer-assets.emergentagent.com/job_domashnia-lavka/artifacts/xskjddcs_ChatGPT_Image_7_%D0%B8%D1%8E%D0%BB._2026_%D0%B3.__22_54_03-removebg-preview.png",
   wordmark: "https://customer-assets.emergentagent.com/job_f5c5c8cc-8fb9-408d-8a32-05cee9338ed0/artifacts/mn5zt1tg_ChatGPT%20Image%207%20%D0%B8%D1%8E%D0%BB.%202026%20%D0%B3.%2C%2022_57_33%20%281%29.png",
   hotline: "+380958670435",
   hotlineDisplay: "+380 95 867 04 35",

@@ -5,9 +5,11 @@ import { api } from "@/lib/api";
 import { BRAND } from "@/constants/brand";
 import ProductCard from "@/components/ProductCard";
 import { useLang, localized } from "@/context/LanguageContext";
+import { useCity } from "@/context/CityContext";
 
 export default function Home() {
   const { t, lang } = useLang();
+  const { city } = useCity();
   const [promoProducts, setPromoProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [promotions, setPromotions] = useState([]);
@@ -25,7 +27,7 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16 grid lg:grid-cols-2 gap-10 items-center">
           <div className="animate-fade-up">
             <span className="pill bg-[#2A4D3E] text-[#E9C46A] mb-4">
-              <Leaf className="w-3 h-3" /> {t("home.badge")}
+              <Leaf className="w-3 h-3" /> {lang === "en" ? `Local shop • ${city.name_en}` : `Локальний магазин • ${city.name}`}
             </span>
             <h1 className="font-display font-black text-4xl sm:text-5xl lg:text-6xl hatka-text leading-[1.05] mb-4">
               {t("home.heroTitle1")}<br />

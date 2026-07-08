@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ShoppingBasket, Menu, Search, Phone, X, ChevronDown, Sun, Moon, Globe } from "lucide-react";
+import { ShoppingBasket, Menu, Search, Phone, X, ChevronDown, Sun, Moon, Globe, MapPin } from "lucide-react";
 import { BRAND } from "@/constants/brand";
 import { useCart } from "@/context/CartContext";
 import { useLang, localized } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
+import { useCity } from "@/context/CityContext";
 import { api } from "@/lib/api";
 
 export default function Header() {
   const { count, setOpen } = useCart();
   const { t, lang, toggle: toggleLang } = useLang();
   const { theme, toggle: toggleTheme } = useTheme();
+  const { city, setPickerOpen } = useCity();
   const [menuOpen, setMenuOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const [categories, setCategories] = useState([]);
@@ -44,6 +46,14 @@ export default function Header() {
         {t("header.demoBanner")}
       </div>
 
+      {/* City-not-served banner */}
+      {!city.hasStores && (
+        <div className="w-full bg-[#E9C46A] text-[#1E392A] text-xs sm:text-sm py-1.5 px-4 text-center font-semibold" data-testid="city-notice">
+          <MapPin className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />
+          {t("city.deliveryFromSumy")}
+        </div>
+      )}
+
       <header className="header-glass sticky top-0 z-50" data-testid="site-header">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-4 py-3">
@@ -54,13 +64,24 @@ export default function Header() {
                 alt="Продуктова Хатка"
                 className="h-14 w-14 sm:h-16 sm:w-16 object-contain drop-shadow-sm"
               />
-              <div className="hidden sm:flex flex-col leading-tight">
-                <span className="font-display font-black text-[#D9383A] text-lg tracking-tight">
-                  {lang === "en" ? "Produktova" : "Продуктова"}
-                </span>
-                <span className="font-display font-black text-[#D9383A] text-lg tracking-tight -mt-1">
-                  {lang === "en" ? "Khatka" : "Хатка"}
-                </span>
+              <div className="flex flex-col leading-tight">
+                <div className="hidden sm:block">
+                  <span className="font-display font-black text-[#D9383A] text-lg tracking-tight block">
+                    {lang === "en" ? "Produktova" : "Продуктова"}
+                  </span>
+                  <span className="font-display font-black text-[#D9383A] text-lg tracking-tight block -mt-1">
+                    {lang === "en" ? "Khatka" : "Хатка"}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setPickerOpen(true)}
+                  className="hidden sm:inline-flex items-center gap-1 mt-1 text-[10px] uppercase tracking-widest font-bold hatka-muted hover:text-[#D9383A] transition-colors"
+                  data-testid="header-city-button"
+                >
+                  <MapPin className="w-3 h-3" />
+                  {lang === "en" ? city.name_en : city.name}
+                  <ChevronDown className="w-3 h-3" />
+                </button>
               </div>
             </Link>
 
@@ -230,7 +251,7 @@ export default function Header() {
             </div>
 
             {/* Lang + Theme toggles */}
-            <div className="flex gap-2 mb-4">
+            <div className="flex gap-2 mb-3">
               <button
                 onClick={toggleLang}
                 className="flex-1 py-2 rounded-lg border hatka-border font-bold text-xs uppercase tracking-widest inline-flex items-center justify-center gap-1"
@@ -247,6 +268,20 @@ export default function Header() {
                 {theme === "light" ? t("settings.dark") : t("settings.light")}
               </button>
             </div>
+
+            {/* City button */}
+            <button
+              onClick={() => { setPickerOpen(true); setMenuOpen(false); }}
+              className="w-full mb-4 flex items-center justify-between px-3 py-2.5 rounded-lg border hatka-border font-semibold text-sm hatka-text"
+              data-testid="mobile-city-button"
+            >
+              <span className="flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-[#D9383A]" />
+                <span className="text-[10px] uppercase tracking-widest hatka-muted">{t("city.yourCity")}:</span>
+                <span>{lang === "en" ? city.name_en : city.name}</span>
+              </span>
+              <ChevronDown className="w-4 h-4" />
+            </button>
 
             <form onSubmit={doSearch} className="relative mb-4">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8B5E34]" />
