@@ -1,16 +1,16 @@
 """Seed data for Продуктова Хатка demo site."""
 
 CATEGORIES = [
-    {"id": "bakery", "name": "Хліб та випічка BakeryHouse", "slug": "bakery", "icon": "Croissant", "color": "#E9C46A"},
-    {"id": "dairy", "name": "Молочне", "slug": "dairy", "icon": "Milk", "color": "#F1F5F9"},
-    {"id": "meat", "name": "М'ясо та ковбаси", "slug": "meat", "icon": "Beef", "color": "#D9383A"},
-    {"id": "produce", "name": "Овочі та фрукти", "slug": "produce", "icon": "Apple", "color": "#2A4D3E"},
-    {"id": "grocery", "name": "Бакалія", "slug": "grocery", "icon": "Wheat", "color": "#8B5E34"},
-    {"id": "drinks", "name": "Напої", "slug": "drinks", "icon": "CupSoda", "color": "#0EA5E9"},
-    {"id": "sweets", "name": "Солодощі", "slug": "sweets", "icon": "Cake", "color": "#EC4899"},
-    {"id": "ready", "name": "Готова їжа", "slug": "ready", "icon": "ChefHat", "color": "#F97316"},
-    {"id": "frozen", "name": "Заморозка", "slug": "frozen", "icon": "Snowflake", "color": "#38BDF8"},
-    {"id": "household", "name": "Побутова хімія", "slug": "household", "icon": "SprayCan", "color": "#7C3AED"},
+    {"id": "bakery", "name": "Хліб та випічка BakeryHouse", "name_en": "Bakery & Pastry", "slug": "bakery", "icon": "Croissant", "color": "#E9C46A", "image": "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&auto=format&fit=crop"},
+    {"id": "dairy", "name": "Молочне", "name_en": "Dairy", "slug": "dairy", "icon": "Milk", "color": "#F1F5F9", "image": "https://images.unsplash.com/photo-1628088062854-d1870b4553da?w=600&auto=format&fit=crop"},
+    {"id": "meat", "name": "М'ясо та ковбаси", "name_en": "Meat & Sausages", "slug": "meat", "icon": "Beef", "color": "#D9383A", "image": "https://images.unsplash.com/photo-1544025162-d76694265947?w=600&auto=format&fit=crop"},
+    {"id": "produce", "name": "Овочі та фрукти", "name_en": "Fruits & Vegetables", "slug": "produce", "icon": "Apple", "color": "#2A4D3E", "image": "https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&auto=format&fit=crop"},
+    {"id": "grocery", "name": "Бакалія", "name_en": "Pantry", "slug": "grocery", "icon": "Wheat", "color": "#8B5E34", "image": "https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&auto=format&fit=crop"},
+    {"id": "drinks", "name": "Напої", "name_en": "Drinks", "slug": "drinks", "icon": "CupSoda", "color": "#0EA5E9", "image": "https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=600&auto=format&fit=crop"},
+    {"id": "sweets", "name": "Солодощі", "name_en": "Sweets", "slug": "sweets", "icon": "Cake", "color": "#EC4899", "image": "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600&auto=format&fit=crop"},
+    {"id": "ready", "name": "Готова їжа", "name_en": "Ready Meals", "slug": "ready", "icon": "ChefHat", "color": "#F97316", "image": "https://images.unsplash.com/photo-1547592180-85f173990554?w=600&auto=format&fit=crop"},
+    {"id": "frozen", "name": "Заморозка", "name_en": "Frozen", "slug": "frozen", "icon": "Snowflake", "color": "#38BDF8", "image": "https://images.unsplash.com/photo-1567206563064-6f60f40a2b57?w=600&auto=format&fit=crop"},
+    {"id": "household", "name": "Побутова хімія", "name_en": "Household", "slug": "household", "icon": "SprayCan", "color": "#7C3AED", "image": "https://images.unsplash.com/photo-1584305574647-0cc949a2bb9f?w=600&auto=format&fit=crop"},
 ]
 
 # Real high-quality Pexels/Unsplash images (verified working URLs)
@@ -121,7 +121,9 @@ STORES = [
     {
         "id": "s1",
         "name": "Продуктова Хатка — Центр",
+        "name_en": "Produktova Khatka — Downtown",
         "address": "м. Суми, вул. Соборна, 42",
+        "address_en": "Sumy, Soborna St., 42",
         "hours": "Пн-Нд: 8:00-21:00",
         "phone": "+380958670435",
         "lat": 50.9077,
@@ -130,7 +132,9 @@ STORES = [
     {
         "id": "s2",
         "name": "Продуктова Хатка — Ковпаківський",
+        "name_en": "Produktova Khatka — Kovpakivskyi",
         "address": "м. Суми, вул. Харківська, 118",
+        "address_en": "Sumy, Kharkivska St., 118",
         "hours": "Пн-Нд: 8:00-21:00",
         "phone": "+380958670435",
         "lat": 50.9138,
@@ -139,7 +143,9 @@ STORES = [
     {
         "id": "s3",
         "name": "Продуктова Хатка — Зарічний",
+        "name_en": "Produktova Khatka — Zarichnyi",
         "address": "м. Суми, просп. Курський, 7",
+        "address_en": "Sumy, Kurskyi Ave., 7",
         "hours": "Пн-Нд: 8:00-21:00",
         "phone": "+380958670435",
         "lat": 50.8991,
@@ -148,7 +154,9 @@ STORES = [
     {
         "id": "s4",
         "name": "Продуктова Хатка — Роменський",
+        "name_en": "Produktova Khatka — Romenskyi",
         "address": "м. Суми, вул. Роменська, 25",
+        "address_en": "Sumy, Romenska St., 25",
         "hours": "Пн-Нд: 8:00-21:00",
         "phone": "+380958670435",
         "lat": 50.9218,

@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ShoppingBasket, Menu, Search, Phone, X, ChevronDown } from "lucide-react";
+import { ShoppingBasket, Menu, Search, Phone, X, ChevronDown, Sun, Moon, Globe } from "lucide-react";
 import { BRAND } from "@/constants/brand";
 import { useCart } from "@/context/CartContext";
+import { useLang, localized } from "@/context/LanguageContext";
+import { useTheme } from "@/context/ThemeContext";
 import { api } from "@/lib/api";
 
 export default function Header() {
   const { count, setOpen } = useCart();
+  const { t, lang, toggle: toggleLang } = useLang();
+  const { theme, toggle: toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const [categories, setCategories] = useState([]);
@@ -22,69 +26,103 @@ export default function Header() {
     if (q.trim()) navigate(`/catalog?search=${encodeURIComponent(q.trim())}`);
   };
 
+  const navLinks = [
+    { to: "/", label: t("nav.home"), key: "home" },
+    { to: "/catalog", label: t("nav.catalog"), key: "catalog" },
+    { to: "/promotions", label: t("nav.promotions"), key: "promotions" },
+    { to: "/stores", label: t("nav.stores"), key: "stores" },
+  ];
+
   return (
     <>
       {/* Demo banner */}
       <div
-        className="w-full bg-[#1E392A] text-[#FDFBF7] text-xs sm:text-sm py-2 px-4 text-center font-medium"
+        className="w-full bg-[#1E392A] dark:bg-[#0E1712] text-[#FDFBF7] text-xs sm:text-sm py-2 px-4 text-center font-medium"
         data-testid="demo-banner"
       >
         <span className="pill bg-[#E9C46A] text-[#1E392A] mr-2">DEMO</span>
-        Це демонстраційний сайт «Продуктова Хатка». Замовлення не обробляються автоматично.
+        {t("header.demoBanner")}
       </div>
 
       <header className="header-glass sticky top-0 z-50" data-testid="site-header">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-4 py-3">
             {/* Logo */}
-            <Link to="/" className="flex items-center gap-2 shrink-0" data-testid="header-logo-link">
+            <Link to="/" className="flex items-center gap-2.5 shrink-0" data-testid="header-logo-link">
               <img
                 src={BRAND.logo}
                 alt="Продуктова Хатка"
                 className="h-14 w-14 sm:h-16 sm:w-16 object-contain drop-shadow-sm"
               />
-              <span className="hidden sm:block font-display font-black text-[#1E392A] text-base leading-tight max-w-[120px]">
-                Продуктова<br />Хатка
-              </span>
+              <div className="hidden sm:flex flex-col leading-tight">
+                <span className="font-display font-black text-[#D9383A] text-lg tracking-tight">
+                  {lang === "en" ? "Produktova" : "Продуктова"}
+                </span>
+                <span className="font-display font-black text-[#D9383A] text-lg tracking-tight -mt-1">
+                  {lang === "en" ? "Khatka" : "Хатка"}
+                </span>
+              </div>
             </Link>
 
             {/* Catalog + Search (desktop) */}
             <div className="hidden lg:flex items-center gap-3 flex-1 max-w-3xl">
               <button
                 onClick={() => setCatOpen((v) => !v)}
-                className="inline-flex items-center gap-2 bg-[#2A4D3E] hover:bg-[#1E392A] text-[#FDFBF7] px-5 py-3 rounded-xl font-bold transition-colors"
+                className="inline-flex items-center gap-2 bg-[#2A4D3E] hover:bg-[#1E392A] dark:bg-[#4faa82] dark:hover:bg-[#3f9a72] dark:text-[#0E1712] text-[#FDFBF7] px-5 py-3 rounded-xl font-bold transition-colors"
                 data-testid="catalog-menu-button"
               >
                 <Menu className="w-5 h-5" />
-                Каталог товарів
+                {t("header.catalogButton")}
                 <ChevronDown className={`w-4 h-4 transition-transform ${catOpen ? "rotate-180" : ""}`} />
               </button>
 
               <form onSubmit={doSearch} className="flex-1 relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#8B5E34]" />
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#8B5E34] dark:text-[#B57E4D]" />
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="Пошук товарів..."
-                  className="w-full pl-12 pr-4 py-3 bg-white border border-[#E7E0D0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2A4D3E]/30 focus:border-[#2A4D3E]"
+                  placeholder={t("header.searchPlaceholder")}
+                  className="w-full pl-12 pr-4 py-3 bg-white dark:bg-[#1B2A22] hatka-text border hatka-border rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2A4D3E]/30 focus:border-[#2A4D3E]"
                   data-testid="header-search-input"
                 />
               </form>
             </div>
 
-            {/* Right: hotline + cart */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            {/* Right controls */}
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              {/* Language toggle */}
+              <button
+                onClick={toggleLang}
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl hatka-surface hatka-border border hover:bg-[#F7F1E4] dark:hover:bg-[#22322A] font-bold text-xs uppercase tracking-widest"
+                data-testid="lang-toggle"
+                title={t("settings.language")}
+              >
+                <Globe className="w-4 h-4" />
+                <span>{lang === "uk" ? "UA" : "EN"}</span>
+              </button>
+
+              {/* Theme toggle */}
+              <button
+                onClick={toggleTheme}
+                className="p-2.5 rounded-xl hatka-surface hatka-border border hover:bg-[#F7F1E4] dark:hover:bg-[#22322A]"
+                data-testid="theme-toggle"
+                title={t("settings.theme")}
+                aria-label={t("settings.theme")}
+              >
+                {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              </button>
+
               <a
                 href={`tel:${BRAND.hotline}`}
-                className="hidden md:flex items-center gap-2 text-[#1E392A] hover:text-[#D9383A] transition-colors"
+                className="hidden md:flex items-center gap-2 hover:text-[#D9383A] transition-colors ml-1"
                 data-testid="header-hotline"
               >
                 <div className="w-9 h-9 rounded-full bg-[#D9383A] text-white grid place-items-center">
                   <Phone className="w-4 h-4" />
                 </div>
                 <div className="flex flex-col leading-tight">
-                  <span className="text-xs text-[#64748B] font-medium">Гаряча лінія</span>
-                  <span className="font-bold text-sm">{BRAND.hotlineDisplay}</span>
+                  <span className="text-xs hatka-muted font-medium">{t("header.hotline")}</span>
+                  <span className="font-bold text-sm hatka-text">{BRAND.hotlineDisplay}</span>
                 </div>
               </a>
 
@@ -92,7 +130,7 @@ export default function Header() {
                 onClick={() => setOpen(true)}
                 className="relative bg-[#E9C46A] hover:bg-[#D4A373] text-[#1E392A] p-3 rounded-xl transition-colors"
                 data-testid="header-cart-button"
-                aria-label="Кошик"
+                aria-label={t("header.cart")}
               >
                 <ShoppingBasket className="w-5 h-5" />
                 {count > 0 && (
@@ -107,8 +145,8 @@ export default function Header() {
 
               <button
                 onClick={() => setMenuOpen(true)}
-                className="lg:hidden p-3 rounded-xl bg-[#2A4D3E] text-white"
-                aria-label="Меню"
+                className="lg:hidden p-3 rounded-xl bg-[#2A4D3E] dark:bg-[#4faa82] dark:text-[#0E1712] text-white"
+                aria-label={t("header.menu")}
                 data-testid="mobile-menu-button"
               >
                 <Menu className="w-5 h-5" />
@@ -118,12 +156,7 @@ export default function Header() {
 
           {/* Desktop nav row */}
           <nav className="hidden lg:flex items-center gap-1 pb-3">
-            {[
-              { to: "/", label: "Головна" },
-              { to: "/catalog", label: "Каталог" },
-              { to: "/promotions", label: "Акції" },
-              { to: "/stores", label: "Магазини" },
-            ].map((l) => (
+            {navLinks.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
@@ -131,11 +164,11 @@ export default function Header() {
                 className={({ isActive }) =>
                   `px-4 py-2 rounded-lg text-sm font-bold transition-colors ${
                     isActive
-                      ? "bg-[#2A4D3E] text-[#FDFBF7]"
-                      : "text-[#1E392A] hover:bg-[#F7F1E4]"
+                      ? "bg-[#2A4D3E] text-[#FDFBF7] dark:bg-[#4faa82] dark:text-[#0E1712]"
+                      : "hatka-text hover:bg-[#F7F1E4] dark:hover:bg-[#22322A]"
                   }`
                 }
-                data-testid={`nav-${l.to.replace("/", "") || "home"}`}
+                data-testid={`nav-${l.key}`}
               >
                 {l.label}
               </NavLink>
@@ -143,29 +176,31 @@ export default function Header() {
           </nav>
         </div>
 
-        {/* Categories dropdown (desktop) */}
+        {/* Categories dropdown (desktop) — WITH IMAGES */}
         {catOpen && (
           <div
-            className="hidden lg:block absolute left-0 right-0 top-full bg-white border-t border-[#E7E0D0] shadow-xl"
+            className="hidden lg:block absolute left-0 right-0 top-full hatka-surface hatka-border border-t shadow-xl"
             data-testid="catalog-dropdown"
           >
-            <div className="max-w-7xl mx-auto px-8 py-6 grid grid-cols-2 md:grid-cols-3 gap-2">
+            <div className="max-w-7xl mx-auto px-8 py-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
               {categories.map((c) => (
                 <Link
                   key={c.id}
                   to={`/catalog/${c.id}`}
                   onClick={() => setCatOpen(false)}
-                  className="flex items-center gap-3 p-3 rounded-xl hover:bg-[#F7F1E4] transition-colors group"
+                  className="group flex items-center gap-3 p-2.5 rounded-xl hover:bg-[#F7F1E4] dark:hover:bg-[#22322A] transition-colors border hatka-border"
                   data-testid={`catalog-dropdown-item-${c.id}`}
                 >
-                  <span
-                    className="w-10 h-10 rounded-lg grid place-items-center font-bold text-[#1E392A]"
+                  <div
+                    className="w-12 h-12 rounded-lg overflow-hidden shrink-0"
                     style={{ background: c.color + "40" }}
                   >
-                    {c.name.charAt(0)}
-                  </span>
-                  <span className="font-semibold text-[#1E392A] group-hover:text-[#D9383A]">
-                    {c.name}
+                    {c.image && (
+                      <img src={c.image} alt="" className="w-full h-full object-cover" loading="lazy" />
+                    )}
+                  </div>
+                  <span className="font-semibold text-sm hatka-text group-hover:text-[#D9383A] leading-tight">
+                    {localized(c, lang)}
                   </span>
                 </Link>
               ))}
@@ -182,55 +217,77 @@ export default function Header() {
           data-testid="mobile-menu-overlay"
         >
           <div
-            className="absolute right-0 top-0 h-full w-[85vw] max-w-sm bg-[#FDFBF7] shadow-2xl p-6 overflow-y-auto"
+            className="absolute right-0 top-0 h-full w-[85vw] max-w-sm hatka-surface shadow-2xl p-6 overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-6">
-              <span className="font-display font-black text-[#D9383A] text-xl">МЕНЮ</span>
+              <span className="font-display font-black text-[#D9383A] text-xl">
+                {t("header.menu").toUpperCase()}
+              </span>
               <button onClick={() => setMenuOpen(false)} className="p-2" data-testid="mobile-menu-close">
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* Lang + Theme toggles */}
+            <div className="flex gap-2 mb-4">
+              <button
+                onClick={toggleLang}
+                className="flex-1 py-2 rounded-lg border hatka-border font-bold text-xs uppercase tracking-widest inline-flex items-center justify-center gap-1"
+                data-testid="mobile-lang-toggle"
+              >
+                <Globe className="w-4 h-4" /> {lang === "uk" ? "UA" : "EN"}
+              </button>
+              <button
+                onClick={toggleTheme}
+                className="flex-1 py-2 rounded-lg border hatka-border font-bold text-xs uppercase tracking-widest inline-flex items-center justify-center gap-1"
+                data-testid="mobile-theme-toggle"
+              >
+                {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                {theme === "light" ? t("settings.dark") : t("settings.light")}
+              </button>
+            </div>
+
             <form onSubmit={doSearch} className="relative mb-4">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8B5E34]" />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Пошук..."
-                className="w-full pl-10 pr-3 py-2 bg-white border border-[#E7E0D0] rounded-lg"
+                placeholder={t("common.search")}
+                className="w-full pl-10 pr-3 py-2 bg-white dark:bg-[#1B2A22] hatka-text border hatka-border rounded-lg"
                 data-testid="mobile-search-input"
               />
             </form>
             <nav className="flex flex-col gap-1 mb-6">
-              {[
-                { to: "/", label: "Головна" },
-                { to: "/catalog", label: "Каталог" },
-                { to: "/promotions", label: "Акції" },
-                { to: "/stores", label: "Магазини" },
-              ].map((l) => (
+              {navLinks.map((l) => (
                 <Link
                   key={l.to}
                   to={l.to}
                   onClick={() => setMenuOpen(false)}
-                  className="px-4 py-3 rounded-lg bg-white border border-[#E7E0D0] font-bold text-[#1E392A]"
-                  data-testid={`mobile-nav-${l.to.replace("/", "") || "home"}`}
+                  className="px-4 py-3 rounded-lg hatka-surface border hatka-border font-bold hatka-text"
+                  data-testid={`mobile-nav-${l.key}`}
                 >
                   {l.label}
                 </Link>
               ))}
             </nav>
             <div>
-              <p className="text-xs uppercase tracking-widest text-[#8B5E34] font-bold mb-2">Категорії</p>
-              <div className="flex flex-col gap-1">
+              <p className="text-xs uppercase tracking-widest text-[#8B5E34] font-bold mb-2">
+                {t("header.categories")}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
                 {categories.map((c) => (
                   <Link
                     key={c.id}
                     to={`/catalog/${c.id}`}
                     onClick={() => setMenuOpen(false)}
-                    className="px-4 py-2 rounded-lg hover:bg-[#F7F1E4] text-sm font-semibold"
+                    className="flex items-center gap-2 p-2 rounded-lg hover:bg-[#F7F1E4] dark:hover:bg-[#22322A] border hatka-border"
                     data-testid={`mobile-cat-${c.id}`}
                   >
-                    {c.name}
+                    {c.image && <img src={c.image} alt="" className="w-8 h-8 rounded object-cover" />}
+                    <span className="text-xs font-semibold hatka-text leading-tight">
+                      {localized(c, lang)}
+                    </span>
                   </Link>
                 ))}
               </div>

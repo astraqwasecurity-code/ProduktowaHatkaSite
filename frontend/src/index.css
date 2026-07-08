@@ -5,27 +5,53 @@
 @tailwind utilities;
 
 :root {
-    /* Brand palette — Продуктова Хатка */
-    --hatka-cream: #fdfbf7;
-    --hatka-cream-2: #f7f1e4;
+    /* Brand palette — Продуктова Хатка (LIGHT) */
+    --hatka-bg: #fdfbf7;
+    --hatka-bg-2: #f7f1e4;
+    --hatka-surface: #ffffff;
+    --hatka-text: #1e392a;
+    --hatka-body: #4a5568;
+    --hatka-muted: #64748b;
+    --hatka-border: #e7e0d0;
     --hatka-green: #2a4d3e;
     --hatka-green-dark: #1e392a;
     --hatka-red: #d9383a;
     --hatka-red-dark: #b91c1c;
     --hatka-honey: #e9c46a;
     --hatka-kraft: #8b5e34;
-    --hatka-text: #1e392a;
-    --hatka-muted: #64748b;
-    --hatka-border: #e7e0d0;
+
+    --header-bg: rgba(253, 251, 247, 0.85);
+    --header-border: rgba(139, 94, 52, 0.1);
+}
+
+html.dark {
+    /* DARK palette */
+    --hatka-bg: #14201a;
+    --hatka-bg-2: #1a2820;
+    --hatka-surface: #1b2a22;
+    --hatka-text: #f4efe1;
+    --hatka-body: #cbd5e1;
+    --hatka-muted: #94a3b8;
+    --hatka-border: #2c3d33;
+    --hatka-green: #4faa82;
+    --hatka-green-dark: #3f9a72;
+    --hatka-red: #f26665;
+    --hatka-red-dark: #e04949;
+    --hatka-honey: #e9c46a;
+    --hatka-kraft: #b57e4d;
+
+    --header-bg: rgba(20, 32, 26, 0.85);
+    --header-border: rgba(233, 196, 106, 0.15);
 }
 
 body {
     margin: 0;
     font-family: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: var(--hatka-cream);
+    background-color: var(--hatka-bg);
     color: var(--hatka-text);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 h1,
@@ -60,6 +86,16 @@ h4,
         --ring: 148 30% 24%;
         --radius: 0.75rem;
     }
+    html.dark {
+        --background: 148 20% 10%;
+        --foreground: 42 45% 92%;
+        --card: 150 15% 14%;
+        --card-foreground: 42 45% 92%;
+        --primary: 148 35% 50%;
+        --primary-foreground: 148 20% 10%;
+        --border: 148 15% 20%;
+        --input: 148 15% 20%;
+    }
 }
 
 @layer base {
@@ -69,6 +105,27 @@ h4,
     body {
         @apply bg-background text-foreground;
     }
+}
+
+/* Semantic utility classes that respond to theme */
+.hatka-surface {
+    background-color: var(--hatka-surface);
+    color: var(--hatka-text);
+}
+.hatka-bg-warm {
+    background-color: var(--hatka-bg-2);
+}
+.hatka-border {
+    border-color: var(--hatka-border);
+}
+.hatka-text {
+    color: var(--hatka-text);
+}
+.hatka-body {
+    color: var(--hatka-body);
+}
+.hatka-muted {
+    color: var(--hatka-muted);
 }
 
 /* Kraft paper texture (subtle) */
@@ -83,6 +140,21 @@ h4,
         radial-gradient(
             circle at 80% 60%,
             rgba(233, 196, 106, 0.08) 0,
+            transparent 40%
+        );
+    transition: background-color 0.3s ease;
+}
+html.dark .bg-kraft {
+    background-color: #1a2820;
+    background-image:
+        radial-gradient(
+            circle at 20% 20%,
+            rgba(233, 196, 106, 0.08) 0,
+            transparent 40%
+        ),
+        radial-gradient(
+            circle at 80% 60%,
+            rgba(217, 56, 58, 0.06) 0,
             transparent 40%
         );
 }
@@ -154,10 +226,11 @@ img {
     color: #1e392a;
 }
 
-/* Sticky header shadow */
+/* Sticky header — theme-aware */
 .header-glass {
-    background: rgba(253, 251, 247, 0.85);
+    background: var(--header-bg);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border-bottom: 1px solid rgba(139, 94, 52, 0.1);
+    border-bottom: 1px solid var(--header-border);
+    transition: background 0.3s ease, border-color 0.3s ease;
 }

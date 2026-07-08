@@ -26,9 +26,11 @@ class Category(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
     name: str
+    name_en: Optional[str] = None
     slug: str
     icon: str
     color: str
+    image: Optional[str] = None
 
 
 class Product(BaseModel):
@@ -63,7 +65,9 @@ class Store(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
     name: str
+    name_en: Optional[str] = None
     address: str
+    address_en: Optional[str] = None
     hours: str
     phone: str
     lat: float
@@ -196,12 +200,11 @@ logger = logging.getLogger(__name__)
 
 @app.on_event("startup")
 async def startup_seed():
-    # Auto-seed if empty
-    count = await db.products.count_documents({})
-    if count == 0:
-        from seed_data import seed_all
-        await seed_all(db)
-        logger.info("Database seeded with initial demo data")
+    # Always reseed catalog data (categories, products, promotions, stores) to ensure schema alignment.
+    # Orders are preserved.
+    from seed_data import seed_all
+    await seed_all(db)
+    logger.info("Database seeded / refreshed with catalog data")
 
 
 @app.on_event("shutdown")
