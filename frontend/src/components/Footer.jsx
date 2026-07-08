@@ -9,12 +9,12 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-10">
           <div className="md:col-span-2">
             <div className="flex items-center gap-3 mb-4">
-              <img src={BRAND.logo} alt="" className="h-14 w-14 object-contain" />
+              <img src={BRAND.logo} alt="" className="h-16 w-16 object-contain" />
               <div>
-                <p className="font-display font-black text-[#E9C46A] text-2xl leading-none">
-                  ПРОДУКТОВА
+                <p className="font-display font-black text-[#E9C46A] text-xl leading-tight">
+                  Продуктова
                 </p>
-                <p className="font-display font-black text-[#E9C46A] text-2xl leading-none">ХАТКА</p>
+                <p className="font-display font-black text-[#E9C46A] text-xl leading-tight">Хатка</p>
               </div>
             </div>
             <p className="text-[#FDFBF7]/70 max-w-md leading-relaxed">

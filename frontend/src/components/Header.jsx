@@ -41,16 +41,11 @@ export default function Header() {
               <img
                 src={BRAND.logo}
                 alt="Продуктова Хатка"
-                className="h-11 w-11 sm:h-12 sm:w-12 object-contain drop-shadow-sm"
+                className="h-14 w-14 sm:h-16 sm:w-16 object-contain drop-shadow-sm"
               />
-              <div className="hidden sm:flex flex-col leading-tight">
-                <span className="font-display font-black text-[#D9383A] text-lg tracking-tight">
-                  ПРОДУКТОВА
-                </span>
-                <span className="font-display font-black text-[#D9383A] text-lg tracking-tight -mt-1">
-                  ХАТКА
-                </span>
-              </div>
+              <span className="hidden sm:block font-display font-black text-[#1E392A] text-base leading-tight max-w-[120px]">
+                Продуктова<br />Хатка
+              </span>
             </Link>
 
             {/* Catalog + Search (desktop) */}

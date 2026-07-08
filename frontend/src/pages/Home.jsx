@@ -51,9 +51,9 @@ export default function Home() {
             <div className="absolute -top-6 -right-6 w-72 h-72 bg-[#E9C46A]/40 rounded-full blur-3xl" />
             <div className="absolute -bottom-6 -left-6 w-72 h-72 bg-[#2A4D3E]/20 rounded-full blur-3xl" />
             <div className="relative bg-white rounded-3xl shadow-[0_30px_60px_rgba(30,57,42,0.15)] p-8 border border-[#E7E0D0]">
-              <img src={BRAND.logo} alt="Хатка" className="w-56 h-56 mx-auto object-contain drop-shadow-xl" />
-              <p className="text-center font-display font-black text-[#D9383A] text-3xl tracking-tight mt-2">
-                ПРОДУКТОВА ХАТКА
+              <img src={BRAND.logo} alt="Продуктова Хатка" className="w-72 h-72 mx-auto object-contain drop-shadow-xl" />
+              <p className="text-center font-display font-black text-[#1E392A] text-2xl tracking-tight mt-2">
+                Продуктова Хатка
               </p>
               <p className="text-center text-sm text-[#64748B] mt-1 mb-4">м. Суми • з 2018</p>
               <div className="grid grid-cols-3 gap-3 mt-6 text-center border-t border-[#E7E0D0] pt-6">
