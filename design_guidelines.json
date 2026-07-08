@@ -1,0 +1,112 @@
+{
+  "theme": "light",
+  "archetype": "ORGANIC & EARTHY",
+  "typography": {
+    "headings_font": "Nunito",
+    "body_font": "Manrope",
+    "hierarchy": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-[#1E392A]",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-[#1E392A]",
+      "h3": "text-xl sm:text-2xl font-bold text-[#1E392A]",
+      "h4": "text-lg sm:text-xl font-bold text-[#1E392A]",
+      "body": "text-base text-[#4A5568] leading-relaxed",
+      "small_labels": "text-xs font-bold uppercase tracking-[0.2em] text-[#8A5A44]"
+    },
+    "instructions": "Use Nunito for all headings to reflect the cozy, rounded village aesthetic, and Manrope for maximum legibility in product data and body text. Avoid generic sans-serifs for headings. Ensure tight tracking on headings."
+  },
+  "colors": {
+    "primary": "#2A4D3E",
+    "secondary": "#E9C46A",
+    "accent_red": "#D9383A",
+    "background_base": "#FDFBF7",
+    "surface_cards": "#FFFFFF",
+    "kraft_brown": "#8B5E34",
+    "text_dark": "#1E392A",
+    "text_muted": "#64748B",
+    "border_light": "#E2E8F0",
+    "hover_states": {
+      "primary_hover": "#1E392A",
+      "accent_hover": "#B91C1C",
+      "secondary_hover": "#D4A373"
+    },
+    "instructions": "Avoid sterile whites. Use the background_base (#FDFBF7) to give a creamy, warm cottage feel. Primary green represents fresh produce, while accent red is for discounts, hotline, and urgent CTAs. Honey/Kraft brown represents the bakery and natural vibe."
+  },
+  "visual_enhancers": {
+    "shadows": "shadow-[0_8px_30px_rgb(0,0,0,0.04)] for cards, hover: shadow-[0_20px_40px_rgb(0,0,0,0.08)]",
+    "borders": "1px solid #E2E8F0 on cards, subtle rounded corners",
+    "border_radius": "rounded-2xl for main containers, rounded-xl for product cards, rounded-full for badges/buttons",
+    "textures": "Use subtle noise/grain or kraft paper texture overlays sparingly on promotional banners to enhance the 'хатка' (cottage) feel.",
+    "glassmorphism": "backdrop-blur-md bg-white/80 border-b border-gray-100 for sticky headers."
+  },
+  "grids_and_layouts": {
+    "general": "Mobile-first responsive. Use generous padding (p-6 to p-12).",
+    "hero": "Asymmetrical layout. Large product/brand imagery on one side, bold value proposition and quick access buttons on the other.",
+    "bento_grid": "Use bento grid structures for the Categories/Promotions section on the Home page (grid-cols-1 md:grid-cols-4 gap-6). Span variations to break monotony.",
+    "product_grid": "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6",
+    "cart_drawer": "Fixed width side-drawer, sliding from right. Clean layout with sticky checkout footer.",
+    "instructions": "Do not center everything. Left-align text blocks for better readability. Ensure elements have breathing room."
+  },
+  "motion": {
+    "hover": "Subtle -translate-y-1 and shadow enhancement on product cards. Button color transitions.",
+    "entrance": "Staggered fade-up for product lists and category bento boxes using framer-motion.",
+    "drawer": "Smooth slide-in for the cart. Micro-animations when adding an item to the cart (e.g., cart icon bounce or notification toast)."
+  },
+  "components": [
+    {
+      "name": "Header",
+      "style": "Sticky glassmorphism header, z-50. Must include Logo, Catalog dropdown, Search, and Cart icon with badge.",
+      "shadcn_deps": ["NavigationMenu", "Sheet", "Button", "Input"]
+    },
+    {
+      "name": "ProductCard",
+      "style": "White background, rounded-xl, 1px subtle border. High-quality image max-h-48 object-cover. Title (Manrope, bold), Weight (muted text), Price (Green, large), Old Price (strikethrough). Primary action: '+ В кошик' button.",
+      "shadcn_deps": ["Card", "Button", "Badge"]
+    },
+    {
+      "name": "CartDrawer",
+      "style": "Slide from right. Contains list of selected items with quantity adjusters. Checkout form (Name, Phone, Store pickup vs Delivery toggle, Time). Final action 'Оформити заявку' and 'Відкрити Viber' (green).",
+      "shadcn_deps": ["Sheet", "Form", "Input", "RadioGroup", "Select", "Button"]
+    },
+    {
+      "name": "PromoBanner",
+      "style": "Rich background (Green or Red) with textural overlay. Bold typography, clear CTA. Used on Home and Promotions page.",
+      "shadcn_deps": []
+    }
+  ],
+  "image_urls": {
+    "bakery": [
+      { "url": "https://images.pexels.com/photos/8633662/pexels-photo-8633662.jpeg", "description": "Fresh rustic sourdough loaves and buns" },
+      { "url": "https://images.pexels.com/photos/3789032/pexels-photo-3789032.jpeg", "description": "Golden baguettes" }
+    ],
+    "fresh_produce": [
+      { "url": "https://images.pexels.com/photos/12765459/pexels-photo-12765459.jpeg", "description": "Vibrant assortment of fresh vegetables" },
+      { "url": "https://images.pexels.com/photos/37321079/pexels-photo-37321079.jpeg", "description": "Colorful assortment of fresh vegetables in a local market" }
+    ],
+    "store_interior": [
+      { "url": "https://images.pexels.com/photos/18121636/pexels-photo-18121636.jpeg", "description": "Interior view of a cozy retail store" },
+      { "url": "https://images.pexels.com/photos/18121624/pexels-photo-18121624.jpeg", "description": "Diverse selection of products on display" }
+    ]
+  },
+  "accessibility": {
+    "contrast": "Ensure text over images has gradient overlays (e.g., bg-black/40). Check APCA contrast for #FDFBF7 backgrounds against #4A5568 text.",
+    "testing": "All interactive elements MUST have data-testid (e.g., data-testid='add-to-cart-button', data-testid='catalog-menu')."
+  },
+  "instructions_to_main_agent": [
+    "Install specific fonts: Nunito and Manrope from Google Fonts via CSS @import.",
+    "Install lucide-react for icons.",
+    "Install framer-motion for smooth entrance animations.",
+    "Use Shadcn UI components but heavily customize them. Strip away the generic 'Vercel' look. Apply rounded-xl/rounded-2xl and custom borders.",
+    "The UI must be entirely in Ukrainian.",
+    "For the cart, implement the checkout form inside the drawer itself to reduce friction. Add a button that copies order details to clipboard and another for a Viber deep link (viber://chat?number=...).",
+    "Keep layout mobile-first. In mobile, ensure horizontal scrolling for category pills or product carousels.",
+    "Do NOT use complete transparent backgrounds for the Header; always use glassmorphism (backdrop-blur + bg-white/80).",
+    "Create a responsive, high-end e-commerce experience that still feels like a cozy, local, high-quality bakery/grocery store."
+  ],
+  "universal_guidelines": [
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Do not center-align paragraphs; maintain natural reading flow (left-aligned).",
+    "Ensure every interactive element has a clear hover state, but avoid transition: all.",
+    "Use sonner for toast notifications (e.g., 'Додано в кошик').",
+    "Emphasize the bakery and fresh foods with warm, golden, and green hues."
+  ]
+}
