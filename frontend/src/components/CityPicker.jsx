@@ -29,10 +29,10 @@ export default function CityPicker() {
   };
 
   return (
-    <div className="fixed inset-0 z-[80]" data-testid="city-picker">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" data-testid="city-picker">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setPickerOpen(false)} />
-      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[92vw] max-w-md hatka-surface rounded-2xl shadow-2xl overflow-hidden animate-fade-up">
-        <div className="flex items-center justify-between px-5 py-4 border-b hatka-border">
+      <div className="relative w-full max-w-md hatka-surface rounded-2xl shadow-2xl overflow-hidden animate-fade-up max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between px-5 py-4 border-b hatka-border shrink-0">
           <div className="flex items-center gap-2">
             <MapPin className="w-5 h-5 text-[#D9383A]" />
             <h2 className="font-display font-black text-lg hatka-text">{t("city.title")}</h2>
@@ -42,7 +42,7 @@ export default function CityPicker() {
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 overflow-y-auto">
           <p className="text-sm hatka-body">{t("city.desc")}</p>
 
           <button

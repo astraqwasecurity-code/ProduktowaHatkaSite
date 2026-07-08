@@ -148,6 +148,7 @@ export const translations = {
     "city.hasStores": "Є магазини",
     "city.yourCity": "Ваше місто",
     "city.change": "Змінити",
+    "city.moreOptions": "Всі опції та автовизначення",
     "city.deliveryFromSumy": "У вашому місті поки немає наших магазинів. Доставка з м. Суми.",
   },
   en: {
@@ -287,6 +288,7 @@ export const translations = {
     "city.hasStores": "Stores available",
     "city.yourCity": "Your city",
     "city.change": "Change",
+    "city.moreOptions": "All options & auto-detect",
     "city.deliveryFromSumy": "No stores in your city yet. Delivery from Sumy.",
   },
 };

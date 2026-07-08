@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ShoppingBasket, Menu, Search, Phone, X, ChevronDown, Sun, Moon, Globe, MapPin } from "lucide-react";
+import { ShoppingBasket, Menu, Search, Phone, X, ChevronDown, Sun, Moon, Globe, MapPin, Check } from "lucide-react";
 import { BRAND } from "@/constants/brand";
 import { useCart } from "@/context/CartContext";
 import { useLang, localized } from "@/context/LanguageContext";
@@ -12,7 +12,8 @@ export default function Header() {
   const { count, setOpen } = useCart();
   const { t, lang, toggle: toggleLang } = useLang();
   const { theme, toggle: toggleTheme } = useTheme();
-  const { city, setPickerOpen } = useCity();
+  const { city, cities, setCity, setPickerOpen } = useCity();
+  const [cityCompactOpen, setCityCompactOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const [categories, setCategories] = useState([]);
@@ -74,14 +75,59 @@ export default function Header() {
                   </span>
                 </div>
                 <button
-                  onClick={() => setPickerOpen(true)}
-                  className="hidden sm:inline-flex items-center gap-1 mt-1 text-[10px] uppercase tracking-widest font-bold hatka-muted hover:text-[#D9383A] transition-colors"
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); setCityCompactOpen((v) => !v); }}
+                  className="hidden sm:inline-flex items-center gap-1 mt-1 text-[10px] uppercase tracking-widest font-bold hatka-muted hover:text-[#D9383A] transition-colors relative"
                   data-testid="header-city-button"
                 >
                   <MapPin className="w-3 h-3" />
                   {lang === "en" ? city.name_en : city.name}
-                  <ChevronDown className="w-3 h-3" />
+                  <ChevronDown className={`w-3 h-3 transition-transform ${cityCompactOpen ? "rotate-180" : ""}`} />
                 </button>
+
+                {/* Compact city dropdown */}
+                {cityCompactOpen && (
+                  <>
+                    <div className="fixed inset-0 z-[45]" onClick={() => setCityCompactOpen(false)} />
+                    <div
+                      className="hidden sm:block absolute top-[70px] left-16 z-[46] w-56 hatka-surface rounded-xl shadow-2xl border hatka-border overflow-hidden animate-fade-up"
+                      onClick={(e) => e.stopPropagation()}
+                      data-testid="city-compact-dropdown"
+                    >
+                      <div className="px-3 py-2 border-b hatka-border">
+                        <p className="text-[10px] uppercase tracking-widest hatka-muted font-bold">{t("city.yourCity")}</p>
+                      </div>
+                      <div className="max-h-64 overflow-y-auto py-1">
+                        {cities.slice(0, 6).map((c) => {
+                          const active = c.id === city.id;
+                          return (
+                            <button
+                              key={c.id}
+                              onClick={() => {
+                                setCity(c.id);
+                                setCityCompactOpen(false);
+                              }}
+                              className={`w-full flex items-center justify-between px-3 py-2 text-left text-sm font-semibold ${active ? "bg-[#F7F1E4] dark:bg-[#22322A] text-[#D9383A]" : "hatka-text hover:bg-[#F7F1E4] dark:hover:bg-[#22322A]"}`}
+                              data-testid={`compact-city-${c.id}`}
+                            >
+                              <span className="flex items-center gap-2">
+                                {lang === "en" ? c.name_en : c.name}
+                                {c.hasStores && <span className="w-1.5 h-1.5 rounded-full bg-[#E9C46A]" />}
+                              </span>
+                              {active && <Check className="w-3.5 h-3.5" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        onClick={() => { setCityCompactOpen(false); setPickerOpen(true); }}
+                        className="w-full px-3 py-2.5 text-xs font-bold border-t hatka-border hover:bg-[#F7F1E4] dark:hover:bg-[#22322A] text-[#D9383A] uppercase tracking-widest"
+                        data-testid="city-compact-more"
+                      >
+                        {t("city.moreOptions")}
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             </Link>
 

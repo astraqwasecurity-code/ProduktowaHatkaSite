@@ -1,0 +1,59 @@
+{
+  "summary": "Iteration 2 focused on bug fixes (modal centering, compact dropdown) and the new real Sumy stores feature. Backend 100% pass (8/8). Frontend 10/11 checks pass — one confirmed bug: the invisible click-catcher overlay for the compact city dropdown does NOT close the dropdown when clicking anywhere outside the header area, because `.header-glass` uses `backdrop-filter: blur(16px)` which turns the `<header>` into the containing block for the `position:fixed inset-0` overlay (verified via getBoundingClientRect: rect={x:0, y:47, w:1440, h:140.5} — only the header strip is clickable).",
+  "tested_scope": ["backend", "frontend", "integration"],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Header.jsx — compact city dropdown click-outside overlay",
+        "issue": "Clicking outside the compact dropdown does NOT close it. The overlay `<div className='fixed inset-0 z-[45]' onClick={...}>` is a descendant of `<header class='header-glass'>`, which has `backdrop-filter: blur(16px)` (index.css:232). Per CSS spec, `backdrop-filter` on an ancestor establishes the containing block for `position: fixed` descendants, so `inset-0` collapses to the header rectangle only (y≈47..187, h≈140px). Clicks in the page body never reach the overlay, so the dropdown stays open indefinitely until the user re-clicks the chevron.",
+        "selector": "[data-testid='city-compact-dropdown'] preceding sibling div.fixed.inset-0.z-[45]",
+        "priority": "HIGH",
+        "evidence": "elementsFromPoint(1200,400) returns hero section content; the overlay is not in the stack. Overlay's getBoundingClientRect returns {x:0, y:47.19, w:1440, h:140.5} instead of the full viewport."
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "passed": [
+    "GET /api/stores returns 8 stores (was 4)",
+    "All 8 real Sumy addresses present (Охтирська 26, СКД 22, Лисенка 10, Г. Кондратьєва 165, Привокзальна 31, Карбишева 19, Лушпи 42/1 SUMY PLAZA, Охтирська 21-А)",
+    "All store lat within 50.88..50.93 and lng within 34.77..34.82",
+    "Stores page renders store-card-s1..store-card-s8 with hours, phone and Google Maps 'Маршрут' link containing correct lat/lng (verified s7 → maps/dir/?api=1&destination=50.8882,34.7844)",
+    "GET /api/categories=10, /api/products=38, /api/promotions=4 (regression)",
+    "POST /api/orders 200 with customer_name/phone/delivery_type/preferred_time/contact_method/items[weight]/total",
+    "City-picker modal auto-opens on empty localStorage",
+    "Modal centered horizontally & vertically at 1440x900 (center 720,450), 768x1024 (cx=384), 375x812 (cx=187.5) and respects max-h-[90vh]",
+    "Modal closes via X button",
+    "header-city-button opens compact-city-dropdown (NOT the full modal); 6 cities present with correct data-testid (compact-city-{sumy,kyiv,kharkiv,poltava,chernihiv,dnipro}); city-compact-more button present",
+    "Clicking city-compact-more closes compact + opens full city-picker modal with auto-detect button",
+    "Selecting compact-city-kyiv changes city (header shows 'Київ'), closes compact, and shows city-notice banner with 'У вашому місті поки немає наших магазинів. Доставка з м. Суми.'",
+    "Language toggle switches UA↔EN — header text becomes 'Produktova' + 'Khatka' in EN",
+    "Theme toggle switches light↔dark (documentElement class toggles '' ↔ 'dark')",
+    "Catalog page renders 38 add-to-cart buttons; add-to-cart increments cart-badge; header-cart-button opens cart-drawer"
+  ],
+  "failed": [
+    "Compact dropdown does not close on outside click (see UI bug above)"
+  ],
+  "action_items": [
+    "Fix compact-city-dropdown outside-click close. Recommended fixes (any of): (a) Move the overlay div out of the header via a React portal (createPortal into document.body); (b) Replace the overlay approach with a document-level `mousedown` listener that closes the dropdown when the click is outside `city-compact-dropdown` and `header-city-button`; (c) Remove `backdrop-filter` from `.header-glass` (would lose the glass effect). Option (b) is the cleanest — use `useEffect` with a `ref` on the dropdown."
+  ],
+  "critical_code_review_comments": [
+    "Header.jsx: the invisible click-catcher pattern will break in any UI where the parent uses backdrop-filter/transform/filter. Prefer document-level outside-click hooks (e.g., react-use useClickAway) over fixed inset-0 overlays.",
+    "The overlay div is also rendered inside a <Link to='/'> ancestor; clicking it (once the containing-block issue is fixed) would bubble to the Link and trigger a navigate('/'). This should be guarded with e.preventDefault() on the overlay onClick.",
+    "cities.js has duplicate coordinates for 'dnipro' (48.4647,35.0462) and 'dnipropetrovsk' (same lat/lng). 'Дніпропетровськ' is the pre-2016 name of Дніпро — the duplicate is misleading and should be removed."
+  ],
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "~93% (10/11 flows; 1 outside-click bug)"},
+  "seed_data_creation": "Order POSTed with customer_name='TEST_User' during regression; no cleanup performed (orders collection is not seeded and grows normally).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "After the main agent fixes the outside-click close (use a document-level listener or move overlay to portal), re-run the two lines of the previous Playwright step 5: open compact via header-city-button, then page.mouse.click(700, 500), then assert [data-testid='city-compact-dropdown'] is null. Everything else in this iteration passed and does not need re-testing. Backend tests live at /app/backend/tests/backend_test.py — pytest -v.",
+  "rca_of_the_issue": "Root cause: CSS spec — any of transform/filter/perspective/backdrop-filter/will-change on an ancestor creates a new containing block that overrides the viewport for position:fixed children. `.header-glass` in index.css line 232 sets `backdrop-filter: blur(16px)`, so the `<div class='fixed inset-0 z-[45]'>` overlay in Header.jsx (rendered as a descendant of <header class='header-glass'>) is sized to the header's box, not the viewport. This makes only the ~140px header strip clickable-through-overlay. Reproduction: set localStorage 'hatka_city_v1' to any city → reload → click [data-testid='header-city-button'] → observe compact dropdown → click anywhere in the page body → dropdown stays open. Mitigation: render the overlay via React Portal into document.body, OR replace overlay with document.addEventListener('mousedown', handler) that checks ref containment."
+}
