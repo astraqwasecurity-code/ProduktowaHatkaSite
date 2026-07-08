@@ -15,7 +15,6 @@ export const translations = {
     "common.loading": "Завантаження...",
 
     // Header
-    "header.demoBanner": "Це демонстраційний сайт «Продуктова Хатка». Замовлення не обробляються автоматично.",
     "header.catalogButton": "Каталог товарів",
     "header.searchPlaceholder": "Пошук товарів...",
     "header.hotline": "Гаряча лінія",
@@ -126,8 +125,8 @@ export const translations = {
     "footer.nav": "Навігація",
     "footer.contacts": "Контакти",
     "footer.about": "Локальний магазин у Сумах. Свіжа випічка BakeryHouse, овочі з фермерських господарств, готова їжа домашнього приготування.",
-    "footer.rights": "© 2026 Продуктова Хатка. Демонстраційний сайт.",
-    "footer.disclaimer": "Ціни та наявність товарів — умовні.",
+    "footer.rights": "© 2026 Продуктова Хатка.",
+    "footer.disclaimer": "Ціни та наявність товарів уточнюйте перед замовленням.",
 
     // Language / Theme
     "settings.language": "Мова",
@@ -171,7 +170,6 @@ export const translations = {
     "common.farm": "FARM",
     "common.loading": "Loading...",
 
-    "header.demoBanner": "This is a demo site of «Produktova Khatka». Orders are not processed automatically.",
     "header.catalogButton": "Catalog",
     "header.searchPlaceholder": "Search products...",
     "header.hotline": "Hotline",
@@ -275,8 +273,8 @@ export const translations = {
     "footer.nav": "Navigation",
     "footer.contacts": "Contacts",
     "footer.about": "Local grocery in Sumy, Ukraine. Fresh BakeryHouse pastries, farm produce, homemade ready meals.",
-    "footer.rights": "© 2026 Produktova Khatka. Demo site.",
-    "footer.disclaimer": "Prices and availability are illustrative.",
+    "footer.rights": "© 2026 Produktova Khatka.",
+    "footer.disclaimer": "Please confirm prices and availability before ordering.",
 
     "settings.language": "Language",
     "settings.theme": "Theme",

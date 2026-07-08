@@ -57,7 +57,6 @@ export default function SearchInput({
   };
 
   const goToProduct = (p) => {
-    // For demo — navigate to catalog with that product's category filtered by search
     setQ(localized(p, lang));
     goToSearch(localized(p, lang));
   };
