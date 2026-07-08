@@ -13,11 +13,13 @@ export default function Home() {
   const [promoProducts, setPromoProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [promotions, setPromotions] = useState([]);
+  const [storesCount, setStoresCount] = useState(0);
 
   useEffect(() => {
     api.get("/products", { params: { promo: true, limit: 8 } }).then((r) => setPromoProducts(r.data));
     api.get("/categories").then((r) => setCategories(r.data));
     api.get("/promotions").then((r) => setPromotions(r.data));
+    api.get("/stores").then((r) => setStoresCount(r.data.length));
   }, []);
 
   return (
@@ -60,7 +62,7 @@ export default function Home() {
               <p className="text-center text-sm hatka-muted mt-1 mb-4">{t("home.city")}</p>
               <div className="grid grid-cols-3 gap-3 mt-6 text-center border-t hatka-border pt-6">
                 <div>
-                  <p className="font-display font-black text-2xl text-[#2A4D3E] dark:text-[#4faa82]">4</p>
+                  <p className="font-display font-black text-2xl text-[#2A4D3E] dark:text-[#4faa82]">{storesCount || 8}</p>
                   <p className="text-xs hatka-muted font-semibold">{t("home.stat.stores")}</p>
                 </div>
                 <div>
