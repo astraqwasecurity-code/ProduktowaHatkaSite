@@ -1,11 +1,15 @@
-import { Plus, Sparkles } from "lucide-react";
-import { toast } from "sonner";
+import { useEffect, useState } from "react";
+import { Plus, Minus, Sparkles, Check } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useLang, localized } from "@/context/LanguageContext";
 
 export default function ProductCard({ product }) {
-  const { add } = useCart();
+  const { add, updateQty, items } = useCart();
   const { t, lang } = useLang();
+  const [flash, setFlash] = useState(false);
+
+  const inCart = items.find((i) => i.product_id === product.id);
+  const qty = inCart?.quantity || 0;
 
   const discount =
     product.old_price && product.old_price > product.price
@@ -14,6 +18,19 @@ export default function ProductCard({ product }) {
 
   const name = localized(product, lang);
   const desc = localized(product, lang, "description");
+
+  // Reset flash indicator briefly whenever quantity increases from 0
+  useEffect(() => {
+    if (qty > 0 && flash) {
+      const t = setTimeout(() => setFlash(false), 1400);
+      return () => clearTimeout(t);
+    }
+  }, [qty, flash]);
+
+  const handleAdd = () => {
+    add(product);
+    setFlash(true);
+  };
 
   return (
     <article
@@ -71,17 +88,63 @@ export default function ProductCard({ product }) {
               {product.price.toFixed(2)} ₴
             </span>
           </div>
-          <button
-            onClick={() => {
-              add(product);
-              toast.success(t("cart.added"), { description: name });
-            }}
-            className="shrink-0 bg-[#2A4D3E] hover:bg-[#1E392A] dark:bg-[#4faa82] dark:hover:bg-[#3f9a72] dark:text-[#0E1712] text-white p-3 rounded-xl transition-colors"
-            data-testid={`add-to-cart-${product.id}`}
-            aria-label={t("cart.added")}
-          >
-            <Plus className="w-5 h-5" />
-          </button>
+
+          {qty === 0 ? (
+            <div className="relative shrink-0">
+              <button
+                onClick={handleAdd}
+                className="bg-[#2A4D3E] hover:bg-[#1E392A] dark:bg-[#4faa82] dark:hover:bg-[#3f9a72] dark:text-[#0E1712] text-white p-3 rounded-xl transition-colors"
+                data-testid={`add-to-cart-${product.id}`}
+                aria-label={t("product.added")}
+              >
+                <Plus className="w-5 h-5" />
+              </button>
+              {flash && (
+                <span
+                  className="absolute -top-8 right-0 pill bg-[#2A4D3E] text-white shadow-lg whitespace-nowrap animate-fade-up"
+                  data-testid={`added-indicator-${product.id}`}
+                >
+                  <Check className="w-3 h-3" /> {t("product.added")}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div
+              className="relative shrink-0 flex items-center gap-1 bg-[#2A4D3E] dark:bg-[#4faa82] rounded-xl p-1"
+              data-testid={`stepper-${product.id}`}
+            >
+              <button
+                onClick={() => updateQty(product.id, qty - 1)}
+                className="text-white dark:text-[#0E1712] w-8 h-8 rounded-lg hover:bg-white/10 grid place-items-center"
+                data-testid={`stepper-dec-${product.id}`}
+                aria-label="-"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <span
+                className="font-display font-black text-white dark:text-[#0E1712] min-w-[24px] text-center text-sm"
+                data-testid={`stepper-qty-${product.id}`}
+              >
+                {qty}
+              </span>
+              <button
+                onClick={handleAdd}
+                className="text-white dark:text-[#0E1712] w-8 h-8 rounded-lg hover:bg-white/10 grid place-items-center"
+                data-testid={`stepper-inc-${product.id}`}
+                aria-label="+"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+              {flash && (
+                <span
+                  className="absolute -top-8 right-0 pill bg-[#E9C46A] text-[#1E392A] shadow-lg whitespace-nowrap animate-fade-up"
+                  data-testid={`added-indicator-${product.id}`}
+                >
+                  <Check className="w-3 h-3" /> {t("product.added")}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </article>

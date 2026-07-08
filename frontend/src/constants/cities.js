@@ -8,7 +8,6 @@ export const CITIES = [
   { id: "dnipro", name: "Дніпро", name_en: "Dnipro", lat: 48.4647, lng: 35.0462, hasStores: false },
   { id: "lviv", name: "Львів", name_en: "Lviv", lat: 49.8397, lng: 24.0297, hasStores: false },
   { id: "odesa", name: "Одеса", name_en: "Odesa", lat: 46.4825, lng: 30.7233, hasStores: false },
-  { id: "dnipropetrovsk", name: "Дніпропетровськ", name_en: "Dnipropetrovsk", lat: 48.4647, lng: 35.0462, hasStores: false },
   { id: "zaporizhzhia", name: "Запоріжжя", name_en: "Zaporizhzhia", lat: 47.8388, lng: 35.1396, hasStores: false },
   { id: "vinnytsia", name: "Вінниця", name_en: "Vinnytsia", lat: 49.2331, lng: 28.4682, hasStores: false },
   { id: "cherkasy", name: "Черкаси", name_en: "Cherkasy", lat: 49.4444, lng: 32.0598, hasStores: false },

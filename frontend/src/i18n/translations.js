@@ -150,6 +150,13 @@ export const translations = {
     "city.change": "Змінити",
     "city.moreOptions": "Всі опції та автовизначення",
     "city.deliveryFromSumy": "У вашому місті поки немає наших магазинів. Доставка з м. Суми.",
+
+    // Search
+    "search.seeAll": "Показати всі результати",
+
+    // Product / cart inline
+    "product.added": "Додано",
+    "product.inCart": "У кошику",
   },
   en: {
     "app.name": "Produktova Khatka",
@@ -290,5 +297,10 @@ export const translations = {
     "city.change": "Change",
     "city.moreOptions": "All options & auto-detect",
     "city.deliveryFromSumy": "No stores in your city yet. Delivery from Sumy.",
+
+    "search.seeAll": "See all results",
+
+    "product.added": "Added",
+    "product.inCart": "In cart",
   },
 };

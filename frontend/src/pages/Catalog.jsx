@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { api } from "@/lib/api";
 import ProductCard from "@/components/ProductCard";
+import SearchInput from "@/components/SearchInput";
 import { useLang, localized } from "@/context/LanguageContext";
 
 export default function Catalog() {
@@ -44,11 +45,6 @@ export default function Catalog() {
 
   const currentCategory = categories.find((c) => c.id === categoryId);
 
-  const doSearch = (e) => {
-    e.preventDefault();
-    setSearchParams(q.trim() ? { search: q.trim() } : {});
-  };
-
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" data-testid="catalog-page">
       <div className="mb-6">
@@ -64,21 +60,15 @@ export default function Catalog() {
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <form onSubmit={doSearch} className="relative flex-1">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8B5E34] dark:text-[#B57E4D]" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
+        <div className="flex-1">
+          <SearchInput
+            variant="catalog"
             placeholder={t("catalog.searchIn")}
-            className="w-full pl-11 pr-10 py-3 hatka-surface hatka-text border hatka-border rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2A4D3E]/30"
-            data-testid="catalog-search-input"
+            initialValue={searchQuery}
+            testIdPrefix="catalog-search"
+            onSubmit={(query) => setSearchParams({ search: query })}
           />
-          {q && (
-            <button type="button" onClick={() => { setQ(""); setSearchParams({}); }} className="absolute right-3 top-1/2 -translate-y-1/2 p-1" data-testid="catalog-search-clear">
-              <X className="w-4 h-4 hatka-muted" />
-            </button>
-          )}
-        </form>
+        </div>
         <div className="flex gap-2">
           <button
             onClick={() => setPromoOnly((v) => !v)}

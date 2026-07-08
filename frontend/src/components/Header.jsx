@@ -1,33 +1,51 @@
-import { useEffect, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ShoppingBasket, Menu, Search, Phone, X, ChevronDown, Sun, Moon, Globe, MapPin, Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink } from "react-router-dom";
+import { ShoppingBasket, Menu, Phone, X, ChevronDown, Sun, Moon, Globe, MapPin, Check } from "lucide-react";
 import { BRAND } from "@/constants/brand";
 import { useCart } from "@/context/CartContext";
 import { useLang, localized } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useCity } from "@/context/CityContext";
 import { api } from "@/lib/api";
+import SearchInput from "@/components/SearchInput";
 
 export default function Header() {
   const { count, setOpen } = useCart();
   const { t, lang, toggle: toggleLang } = useLang();
   const { theme, toggle: toggleTheme } = useTheme();
   const { city, cities, setCity, setPickerOpen } = useCity();
-  const [cityCompactOpen, setCityCompactOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const [categories, setCategories] = useState([]);
-  const [q, setQ] = useState("");
-  const navigate = useNavigate();
+  const [cityCompactOpen, setCityCompactOpen] = useState(false);
+  const cityBtnRef = useRef(null);
+  const cityDropdownRef = useRef(null);
 
   useEffect(() => {
     api.get("/categories").then((r) => setCategories(r.data)).catch(() => {});
   }, []);
 
-  const doSearch = (e) => {
-    e.preventDefault();
-    if (q.trim()) navigate(`/catalog?search=${encodeURIComponent(q.trim())}`);
-  };
+  // Outside-click close for compact city dropdown — document-level listener
+  // (avoids fixed inset-0 overlay bug caused by header's backdrop-filter containing block)
+  useEffect(() => {
+    if (!cityCompactOpen) return undefined;
+    const onDown = (e) => {
+      const target = e.target;
+      if (
+        cityBtnRef.current && cityBtnRef.current.contains(target)
+      ) return;
+      if (
+        cityDropdownRef.current && cityDropdownRef.current.contains(target)
+      ) return;
+      setCityCompactOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [cityCompactOpen]);
+
+  useEffect(() => {
+    api.get("/categories").then((r) => setCategories(r.data)).catch(() => {});
+  }, []);
 
   const navLinks = [
     { to: "/", label: t("nav.home"), key: "home" },
@@ -75,6 +93,7 @@ export default function Header() {
                   </span>
                 </div>
                 <button
+                  ref={cityBtnRef}
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); setCityCompactOpen((v) => !v); }}
                   className="hidden sm:inline-flex items-center gap-1 mt-1 text-[10px] uppercase tracking-widest font-bold hatka-muted hover:text-[#D9383A] transition-colors relative"
                   data-testid="header-city-button"
@@ -86,13 +105,12 @@ export default function Header() {
 
                 {/* Compact city dropdown */}
                 {cityCompactOpen && (
-                  <>
-                    <div className="fixed inset-0 z-[45]" onClick={() => setCityCompactOpen(false)} />
-                    <div
-                      className="hidden sm:block absolute top-[70px] left-16 z-[46] w-56 hatka-surface rounded-xl shadow-2xl border hatka-border overflow-hidden animate-fade-up"
-                      onClick={(e) => e.stopPropagation()}
-                      data-testid="city-compact-dropdown"
-                    >
+                  <div
+                    ref={cityDropdownRef}
+                    className="hidden sm:block absolute top-[70px] left-16 z-[46] w-56 hatka-surface rounded-xl shadow-2xl border hatka-border overflow-hidden animate-fade-up"
+                    onClick={(e) => e.stopPropagation()}
+                    data-testid="city-compact-dropdown"
+                  >
                       <div className="px-3 py-2 border-b hatka-border">
                         <p className="text-[10px] uppercase tracking-widest hatka-muted font-bold">{t("city.yourCity")}</p>
                       </div>
@@ -126,7 +144,6 @@ export default function Header() {
                         {t("city.moreOptions")}
                       </button>
                     </div>
-                  </>
                 )}
               </div>
             </Link>
@@ -143,16 +160,13 @@ export default function Header() {
                 <ChevronDown className={`w-4 h-4 transition-transform ${catOpen ? "rotate-180" : ""}`} />
               </button>
 
-              <form onSubmit={doSearch} className="flex-1 relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#8B5E34] dark:text-[#B57E4D]" />
-                <input
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
+              <div className="flex-1">
+                <SearchInput
+                  variant="header"
                   placeholder={t("header.searchPlaceholder")}
-                  className="w-full pl-12 pr-4 py-3 bg-white dark:bg-[#1B2A22] hatka-text border hatka-border rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2A4D3E]/30 focus:border-[#2A4D3E]"
-                  data-testid="header-search-input"
+                  testIdPrefix="header-search"
                 />
-              </form>
+              </div>
             </div>
 
             {/* Right controls */}
@@ -329,16 +343,14 @@ export default function Header() {
               <ChevronDown className="w-4 h-4" />
             </button>
 
-            <form onSubmit={doSearch} className="relative mb-4">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8B5E34]" />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
+            <div className="mb-4">
+              <SearchInput
+                variant="mobile"
                 placeholder={t("common.search")}
-                className="w-full pl-10 pr-3 py-2 bg-white dark:bg-[#1B2A22] hatka-text border hatka-border rounded-lg"
-                data-testid="mobile-search-input"
+                testIdPrefix="mobile-search"
+                onSelectClose={() => setMenuOpen(false)}
               />
-            </form>
+            </div>
             <nav className="flex flex-col gap-1 mb-6">
               {navLinks.map((l) => (
                 <Link
