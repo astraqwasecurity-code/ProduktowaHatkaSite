@@ -1,0 +1,30 @@
+{
+  "summary": "Latency-sensitive first-finish testing on Продуктова Хатка demo site. All backend endpoints and core frontend flows verified end-to-end. Home, Catalog (filters/search/sort), Cart drawer + POST /api/orders, Promotions, and Stores pages all working.",
+  "tested_scope": ["frontend", "backend", "integration"],
+  "passed": [
+    "GET /api/categories -> 200, 10 categories (bakery first)",
+    "GET /api/products -> 200, 38 products",
+    "GET /api/products?category=bakery -> 200, 6 items",
+    "GET /api/products?search=хліб -> 200, 1 item",
+    "GET /api/products?promo=true -> 200, 15 items",
+    "GET /api/promotions -> 200, 4 items",
+    "GET /api/stores -> 200, 4 stores",
+    "POST /api/orders -> 200 with correct schema (customer_name, phone, delivery_type, items[].weight, total)",
+    "Home page: demo-banner, header-logo, catalog-menu-button, hotline, cart button, hero-catalog-btn all visible",
+    "Catalog dropdown opens with 10 items",
+    "/catalog renders 38 product cards",
+    "Search 'хліб' filters to 1 card; clear works",
+    "filter-promo-only toggles to 15 promo cards",
+    "cat-bakery filters to 6 cards; cat-all resets",
+    "Add-to-cart twice increments cart-badge to '2'",
+    "header-cart-button opens cart-drawer; submit with name+phone+time closes drawer and clears badge (order successfully POSTed)",
+    "/promotions shows 4 promo-card banners",
+    "/stores shows 4 store-cards + stores-map iframe"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "Backend Order schema uses 'phone' and 'delivery_type' (not customer_phone/delivery_method); OrderItem requires 'weight'. Frontend CartDrawer sends the correct shape as confirmed by successful submission clearing the cart. Cart empty-submit validation not explicitly asserted via toast text but submit did not proceed until fields were filled. Viber/copy buttons not clicked in this pass but no JS errors observed during flow. Console shows only WebGL performance warnings (harmless)."
+}
