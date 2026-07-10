@@ -126,8 +126,8 @@ export const translations = {
     "footer.nav": "Навігація",
     "footer.contacts": "Контакти",
     "footer.about": "Локальний магазин у Сумах. Свіжа випічка BakeryHouse, овочі з фермерських господарств, готова їжа домашнього приготування.",
-    "footer.rights": "© 2026 Продуктова Хатка. Демонстраційний сайт.",
-    "footer.disclaimer": "Ціни та наявність товарів — умовні.",
+    "footer.rights": "© 2026 Продуктова Хатка. Усі права захищено.",
+    "footer.disclaimer": "Свіжі продукти щодня у Сумах.",
 
     // Language / Theme
     "settings.language": "Мова",
@@ -275,8 +275,8 @@ export const translations = {
     "footer.nav": "Navigation",
     "footer.contacts": "Contacts",
     "footer.about": "Local grocery in Sumy, Ukraine. Fresh BakeryHouse pastries, farm produce, homemade ready meals.",
-    "footer.rights": "© 2026 Produktova Khatka. Demo site.",
-    "footer.disclaimer": "Prices and availability are illustrative.",
+    "footer.rights": "© 2026 Produktova Khatka. All rights reserved.",
+    "footer.disclaimer": "Fresh groceries daily in Sumy.",
 
     "settings.language": "Language",
     "settings.theme": "Theme",

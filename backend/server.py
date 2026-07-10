@@ -1,14 +1,21 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Query, Depends, Request, Response, UploadFile, File, Cookie, Header
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import io
+import csv
+import uuid
+import httpx
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional
-import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from emergentintegrations.payments.stripe.checkout import (
+    StripeCheckout,
+    CheckoutSessionRequest,
+)
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -17,8 +24,14 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
+STRIPE_API_KEY = os.environ.get('STRIPE_API_KEY', 'sk_test_emergent')
+ADMIN_EMAILS = [e.strip().lower() for e in os.environ.get('ADMIN_EMAILS', '').split(',') if e.strip()]
+
 app = FastAPI(title="Продуктова Хатка API")
 api_router = APIRouter(prefix="/api")
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
 
 # ---------- MODELS ----------
@@ -28,8 +41,8 @@ class Category(BaseModel):
     name: str
     name_en: Optional[str] = None
     slug: str
-    icon: str
-    color: str
+    icon: str = ""
+    color: str = "#E9C46A"
     image: Optional[str] = None
 
 
@@ -37,16 +50,24 @@ class Product(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
     name: str
+    name_en: Optional[str] = None
     category_id: str
     price: float
     old_price: Optional[float] = None
-    weight: str
-    description: str
-    image: str
+    weight: str = ""
+    description: str = ""
+    description_en: Optional[str] = None
+    image: str = ""
+    brand: Optional[str] = None
     tags: List[str] = []
-    in_stock: bool = True
+    available: bool = True
     is_promo: bool = False
     is_new: bool = False
+    is_hit: bool = False
+    promo_start: Optional[str] = None
+    promo_end: Optional[str] = None
+    popularity: int = 0
+    created_at: Optional[str] = None
 
 
 class Promotion(BaseModel):
@@ -79,7 +100,7 @@ class OrderItem(BaseModel):
     name: str
     price: float
     quantity: int
-    weight: str
+    weight: str = ""
 
 
 class OrderCreate(BaseModel):
@@ -88,9 +109,10 @@ class OrderCreate(BaseModel):
     delivery_type: str  # 'pickup' | 'delivery'
     store_id: Optional[str] = None
     address: Optional[str] = None
-    preferred_time: str
-    contact_method: str  # 'phone' | 'viber' | 'telegram'
+    preferred_time: str = ""
+    contact_method: str = "phone"
     comment: Optional[str] = ""
+    payment_method: str = "cash"  # 'cash' | 'card_on_delivery' | 'online'
     items: List[OrderItem]
     total: float
 
@@ -103,16 +125,105 @@ class Order(BaseModel):
     delivery_type: str
     store_id: Optional[str] = None
     address: Optional[str] = None
-    preferred_time: str
-    contact_method: str
+    preferred_time: str = ""
+    contact_method: str = "phone"
     comment: Optional[str] = ""
+    payment_method: str = "cash"
+    payment_status: str = "pending"  # pending | paid | failed | not_applicable
     items: List[OrderItem]
     total: float
-    status: str = "new"
+    status: str = "new"  # new | accepted | preparing | ready | delivered | cancelled
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
-# ---------- ENDPOINTS ----------
+class OrderStatusUpdate(BaseModel):
+    status: str
+
+
+class User(BaseModel):
+    user_id: str
+    email: str
+    name: str
+    picture: Optional[str] = None
+    role: str = "customer"  # 'customer' | 'admin'
+    created_at: str
+
+
+class SessionAuthRequest(BaseModel):
+    session_id: str
+
+
+class ProductWrite(BaseModel):
+    """Payload for admin create/update product."""
+    name: str
+    name_en: Optional[str] = None
+    category_id: str
+    price: float
+    old_price: Optional[float] = None
+    weight: str = ""
+    description: str = ""
+    description_en: Optional[str] = None
+    image: str = ""
+    brand: Optional[str] = None
+    tags: List[str] = []
+    available: bool = True
+    is_promo: bool = False
+    is_new: bool = False
+    is_hit: bool = False
+    promo_start: Optional[str] = None
+    promo_end: Optional[str] = None
+
+
+class CategoryWrite(BaseModel):
+    name: str
+    name_en: Optional[str] = None
+    slug: str
+    color: str = "#E9C46A"
+    image: Optional[str] = None
+    icon: str = ""
+
+
+class CheckoutSessionCreate(BaseModel):
+    order_id: str
+    origin_url: str
+
+
+# ---------- AUTH HELPERS ----------
+async def get_current_user(
+    session_token: Optional[str] = Cookie(default=None),
+    authorization: Optional[str] = Header(default=None),
+) -> Optional[User]:
+    token = session_token
+    if not token and authorization and authorization.startswith("Bearer "):
+        token = authorization[7:]
+    if not token:
+        return None
+    sess = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+    if not sess:
+        return None
+    exp = sess.get("expires_at")
+    if isinstance(exp, str):
+        exp = datetime.fromisoformat(exp)
+    if exp and exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp and exp < datetime.now(timezone.utc):
+        await db.user_sessions.delete_one({"session_token": token})
+        return None
+    user_doc = await db.users.find_one({"user_id": sess["user_id"]}, {"_id": 0})
+    if not user_doc:
+        return None
+    return User(**user_doc)
+
+
+async def require_admin(user: Optional[User] = Depends(get_current_user)) -> User:
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user
+
+
+# ---------- CATALOG ENDPOINTS ----------
 @api_router.get("/")
 async def root():
     return {"message": "Продуктова Хатка API"}
@@ -120,15 +231,20 @@ async def root():
 
 @api_router.get("/categories", response_model=List[Category])
 async def get_categories():
-    docs = await db.categories.find({}, {"_id": 0}).to_list(100)
+    docs = await db.categories.find({}, {"_id": 0}).to_list(200)
     return docs
 
 
 @api_router.get("/products", response_model=List[Product])
 async def get_products(
-    category: Optional[str] = Query(None),
-    search: Optional[str] = Query(None),
-    promo: Optional[bool] = Query(None),
+    category: Optional[str] = None,
+    search: Optional[str] = None,
+    promo: Optional[bool] = None,
+    brand: Optional[str] = None,
+    price_min: Optional[float] = None,
+    price_max: Optional[float] = None,
+    available_only: Optional[bool] = None,
+    sort: Optional[str] = None,  # popularity|price_asc|price_desc|discount|new
     limit: int = Query(200),
 ):
     q = {}
@@ -136,13 +252,55 @@ async def get_products(
         q["category_id"] = category
     if promo is True:
         q["is_promo"] = True
+    if brand:
+        q["brand"] = brand
+    if available_only:
+        q["available"] = True
+    price_filter = {}
+    if price_min is not None:
+        price_filter["$gte"] = price_min
+    if price_max is not None:
+        price_filter["$lte"] = price_max
+    if price_filter:
+        q["price"] = price_filter
     if search:
         q["$or"] = [
             {"name": {"$regex": search, "$options": "i"}},
             {"description": {"$regex": search, "$options": "i"}},
+            {"brand": {"$regex": search, "$options": "i"}},
         ]
-    docs = await db.products.find(q, {"_id": 0}).to_list(limit)
+
+    sort_spec = [("popularity", -1)]
+    if sort == "price_asc":
+        sort_spec = [("price", 1)]
+    elif sort == "price_desc":
+        sort_spec = [("price", -1)]
+    elif sort == "new":
+        sort_spec = [("is_new", -1), ("created_at", -1)]
+    elif sort == "discount":
+        sort_spec = [("is_promo", -1)]
+
+    docs = await db.products.find(q, {"_id": 0}).sort(sort_spec).to_list(limit)
+    # Auto-expire promos
+    now = datetime.now(timezone.utc)
+    for d in docs:
+        if d.get("promo_end"):
+            try:
+                pend = datetime.fromisoformat(d["promo_end"].replace("Z", "+00:00"))
+                if pend.tzinfo is None:
+                    pend = pend.replace(tzinfo=timezone.utc)
+                if pend < now:
+                    d["is_promo"] = False
+                    d["old_price"] = None
+            except Exception:
+                pass
     return docs
+
+
+@api_router.get("/products/brands")
+async def list_brands():
+    brands = await db.products.distinct("brand")
+    return [b for b in brands if b]
 
 
 @api_router.get("/products/{product_id}", response_model=Product)
@@ -165,24 +323,400 @@ async def get_stores():
     return docs
 
 
+# ---------- ORDERS ----------
 @api_router.post("/orders", response_model=Order)
 async def create_order(payload: OrderCreate):
     order = Order(**payload.model_dump())
+    if order.payment_method != "online":
+        order.payment_status = "not_applicable"
     doc = order.model_dump()
     await db.orders.insert_one(doc)
-    logger.info(f"New order created: {order.id} for {order.customer_name}")
+    logger.info(f"New order created: {order.id} for {order.customer_name} (payment={order.payment_method})")
     return order
 
 
-@api_router.get("/orders", response_model=List[Order])
-async def list_orders(limit: int = 50):
+@api_router.get("/orders/{order_id}", response_model=Order)
+async def get_order(order_id: str):
+    doc = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Замовлення не знайдено")
+    return doc
+
+
+# ---------- AUTH ----------
+@api_router.post("/auth/session")
+async def auth_session(payload: SessionAuthRequest, response: Response):
+    # REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
+    async with httpx.AsyncClient(timeout=10) as http:
+        r = await http.get(
+            "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+            headers={"X-Session-ID": payload.session_id},
+        )
+    if r.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid session_id")
+    data = r.json()
+    email = data["email"].lower()
+    name = data.get("name") or email
+    picture = data.get("picture")
+    session_token = data["session_token"]
+
+    # Upsert user
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    if existing:
+        user_id = existing["user_id"]
+        role = existing.get("role", "customer")
+        if email in ADMIN_EMAILS and role != "admin":
+            role = "admin"
+            await db.users.update_one({"user_id": user_id}, {"$set": {"role": role}})
+        await db.users.update_one({"user_id": user_id}, {"$set": {"name": name, "picture": picture}})
+    else:
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        role = "admin" if email in ADMIN_EMAILS else "customer"
+        await db.users.insert_one({
+            "user_id": user_id,
+            "email": email,
+            "name": name,
+            "picture": picture,
+            "role": role,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+
+    # Session
+    await db.user_sessions.insert_one({
+        "user_id": user_id,
+        "session_token": session_token,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "created_at": datetime.now(timezone.utc),
+    })
+    response.set_cookie(
+        key="session_token",
+        value=session_token,
+        httponly=True,
+        secure=True,
+        samesite="none",
+        path="/",
+        max_age=7 * 24 * 60 * 60,
+    )
+    return {"user_id": user_id, "email": email, "name": name, "picture": picture, "role": role}
+
+
+@api_router.get("/auth/me")
+async def auth_me(user: Optional[User] = Depends(get_current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user
+
+
+@api_router.post("/auth/logout")
+async def auth_logout(response: Response, session_token: Optional[str] = Cookie(default=None)):
+    if session_token:
+        await db.user_sessions.delete_one({"session_token": session_token})
+    response.delete_cookie("session_token", path="/")
+    return {"ok": True}
+
+
+# ---------- ADMIN ENDPOINTS ----------
+@api_router.get("/admin/orders", response_model=List[Order])
+async def admin_list_orders(limit: int = 200, _admin: User = Depends(require_admin)):
     docs = await db.orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(limit)
     return docs
 
 
-# Include the router
-app.include_router(api_router)
+@api_router.patch("/admin/orders/{order_id}/status")
+async def admin_set_order_status(order_id: str, payload: OrderStatusUpdate, _admin: User = Depends(require_admin)):
+    allowed = {"new", "accepted", "preparing", "ready", "delivered", "cancelled"}
+    if payload.status not in allowed:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Allowed: {sorted(allowed)}")
+    res = await db.orders.update_one({"id": order_id}, {"$set": {"status": payload.status}})
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Замовлення не знайдено")
+    doc = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    return doc
 
+
+@api_router.get("/admin/stats")
+async def admin_stats(_admin: User = Depends(require_admin)):
+    products = await db.products.count_documents({})
+    orders_total = await db.orders.count_documents({})
+    orders_new = await db.orders.count_documents({"status": "new"})
+    categories_c = await db.categories.count_documents({})
+    return {"products": products, "orders": orders_total, "new_orders": orders_new, "categories": categories_c}
+
+
+@api_router.post("/admin/products", response_model=Product)
+async def admin_create_product(payload: ProductWrite, _admin: User = Depends(require_admin)):
+    product = Product(
+        id=f"p_{uuid.uuid4().hex[:10]}",
+        created_at=datetime.now(timezone.utc).isoformat(),
+        **payload.model_dump(),
+    )
+    await db.products.insert_one(product.model_dump())
+    return product
+
+
+@api_router.put("/admin/products/{product_id}", response_model=Product)
+async def admin_update_product(product_id: str, payload: ProductWrite, _admin: User = Depends(require_admin)):
+    existing = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Товар не знайдено")
+    updated = {**existing, **payload.model_dump()}
+    await db.products.replace_one({"id": product_id}, updated)
+    return updated
+
+
+@api_router.delete("/admin/products/{product_id}")
+async def admin_delete_product(product_id: str, _admin: User = Depends(require_admin)):
+    res = await db.products.delete_one({"id": product_id})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Товар не знайдено")
+    return {"ok": True}
+
+
+@api_router.post("/admin/categories", response_model=Category)
+async def admin_create_category(payload: CategoryWrite, _admin: User = Depends(require_admin)):
+    category = Category(id=payload.slug, **payload.model_dump())
+    await db.categories.insert_one(category.model_dump())
+    return category
+
+
+@api_router.put("/admin/categories/{category_id}", response_model=Category)
+async def admin_update_category(category_id: str, payload: CategoryWrite, _admin: User = Depends(require_admin)):
+    existing = await db.categories.find_one({"id": category_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Категорія не знайдена")
+    updated = {**existing, **payload.model_dump(), "id": category_id}
+    await db.categories.replace_one({"id": category_id}, updated)
+    return updated
+
+
+@api_router.delete("/admin/categories/{category_id}")
+async def admin_delete_category(category_id: str, _admin: User = Depends(require_admin)):
+    res = await db.categories.delete_one({"id": category_id})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Категорія не знайдена")
+    return {"ok": True}
+
+
+# ---------- CSV IMPORT ----------
+UKR_HEADERS = {
+    "назва": "name",
+    "name": "name",
+    "категорія": "category_slug",
+    "категория": "category_slug",
+    "category": "category_slug",
+    "ціна": "price",
+    "цена": "price",
+    "price": "price",
+    "стара ціна": "old_price",
+    "стара_ціна": "old_price",
+    "old_price": "old_price",
+    "наявність": "available",
+    "наличие": "available",
+    "available": "available",
+    "опис": "description",
+    "описание": "description",
+    "description": "description",
+    "фото": "image",
+    "фото url": "image",
+    "фото_url": "image",
+    "image": "image",
+    "вага": "weight",
+    "вес": "weight",
+    "weight": "weight",
+    "бренд": "brand",
+    "brand": "brand",
+}
+
+
+def _parse_bool(v):
+    if v is None: return True
+    s = str(v).strip().lower()
+    if s in {"так", "yes", "true", "1", "є", "y", "+"}: return True
+    if s in {"ні", "no", "false", "0", "-"}: return False
+    return True
+
+
+def _parse_float(v):
+    if v is None or v == "":
+        return None
+    s = str(v).replace(",", ".").replace(" ", "").replace("₴", "").strip()
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+@api_router.post("/admin/products/import")
+async def admin_import_products(file: UploadFile = File(...), _admin: User = Depends(require_admin)):
+    if not (file.filename or "").lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Очікується CSV файл")
+    raw = await file.read()
+    text = raw.decode("utf-8-sig", errors="ignore")
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        raise HTTPException(status_code=400, detail="Порожній файл")
+
+    # Normalize headers
+    header_map = {}
+    for h in reader.fieldnames:
+        key = h.strip().lower()
+        norm = UKR_HEADERS.get(key)
+        if norm:
+            header_map[h] = norm
+
+    if "name" not in header_map.values() or "price" not in header_map.values():
+        raise HTTPException(status_code=400, detail="Обов'язкові колонки: Назва, Ціна")
+
+    categories = {c["slug"]: c["id"] for c in await db.categories.find({}, {"_id": 0}).to_list(500)}
+    created, updated, skipped = 0, 0, []
+
+    for line_no, row in enumerate(reader, start=2):
+        # Map to normalized keys
+        data = {}
+        for orig_key, norm_key in header_map.items():
+            data[norm_key] = row.get(orig_key, "")
+
+        name = (data.get("name") or "").strip()
+        if not name:
+            skipped.append({"line": line_no, "reason": "Порожня назва"})
+            continue
+        price = _parse_float(data.get("price"))
+        if price is None or price <= 0:
+            skipped.append({"line": line_no, "reason": "Невірна ціна"})
+            continue
+
+        cat_slug = (data.get("category_slug") or "").strip().lower()
+        cat_id = categories.get(cat_slug) or "grocery"
+
+        product_doc = {
+            "name": name,
+            "category_id": cat_id,
+            "price": price,
+            "old_price": _parse_float(data.get("old_price")),
+            "weight": (data.get("weight") or "").strip(),
+            "description": (data.get("description") or "").strip(),
+            "image": (data.get("image") or "").strip(),
+            "brand": (data.get("brand") or "").strip() or None,
+            "available": _parse_bool(data.get("available")),
+            "is_promo": bool(_parse_float(data.get("old_price"))),
+            "tags": [],
+        }
+
+        existing = await db.products.find_one({"name": name}, {"_id": 0})
+        if existing:
+            await db.products.update_one({"id": existing["id"]}, {"$set": product_doc})
+            updated += 1
+        else:
+            new_id = f"p_{uuid.uuid4().hex[:10]}"
+            product_doc.update({
+                "id": new_id,
+                "is_new": True,
+                "is_hit": False,
+                "popularity": 0,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            })
+            await db.products.insert_one(product_doc)
+            created += 1
+
+    return {"created": created, "updated": updated, "skipped": skipped}
+
+
+@api_router.get("/admin/import/template")
+async def admin_import_template(_admin: User = Depends(require_admin)):
+    csv_text = "Назва,Категорія,Ціна,Стара ціна,Наявність,Опис,Фото URL,Вага,Бренд\n"
+    csv_text += "Молоко фермерське 2.5%,dairy,38.90,44.90,так,Пряме молоко від локального господарства,https://example.com/milk.jpg,1 л,Хатка\n"
+    csv_text += "Хліб «Хатковий» на заквасці,bakery,42.90,54.90,так,Ремісничий хліб на пшеничній заквасці,https://example.com/bread.jpg,500 г,BakeryHouse\n"
+    return Response(
+        content=csv_text.encode("utf-8-sig"),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="hatka_products_template.csv"'},
+    )
+
+
+# ---------- STRIPE CHECKOUT ----------
+@api_router.post("/checkout/session")
+async def create_checkout(payload: CheckoutSessionCreate, request: Request):
+    order = await db.orders.find_one({"id": payload.order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(status_code=404, detail="Замовлення не знайдено")
+
+    # SECURITY: get amount from server (order), NEVER from frontend
+    amount = float(order["total"])
+    origin = payload.origin_url.rstrip("/")
+    success_url = f"{origin}/checkout/success?session_id={{CHECKOUT_SESSION_ID}}&order_id={order['id']}"
+    cancel_url = f"{origin}/checkout/cancel?order_id={order['id']}"
+
+    host_url = str(request.base_url)
+    webhook_url = f"{host_url.rstrip('/')}/api/webhook/stripe"
+    stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=webhook_url)
+
+    req = CheckoutSessionRequest(
+        amount=amount,
+        currency="uah",
+        success_url=success_url,
+        cancel_url=cancel_url,
+        metadata={"order_id": order["id"], "customer_phone": order["phone"]},
+    )
+    session = await stripe_checkout.create_checkout_session(req)
+
+    await db.payment_transactions.insert_one({
+        "session_id": session.session_id,
+        "order_id": order["id"],
+        "amount": amount,
+        "currency": "uah",
+        "payment_status": "initiated",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    return {"url": session.url, "session_id": session.session_id}
+
+
+@api_router.get("/checkout/status/{session_id}")
+async def checkout_status(session_id: str, request: Request):
+    host_url = str(request.base_url)
+    webhook_url = f"{host_url.rstrip('/')}/api/webhook/stripe"
+    stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=webhook_url)
+    status = await stripe_checkout.get_checkout_status(session_id)
+
+    tx = await db.payment_transactions.find_one({"session_id": session_id}, {"_id": 0})
+    if tx and tx.get("payment_status") != status.payment_status:
+        await db.payment_transactions.update_one(
+            {"session_id": session_id},
+            {"$set": {"payment_status": status.payment_status, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        )
+        if status.payment_status == "paid" and tx.get("order_id"):
+            await db.orders.update_one({"id": tx["order_id"]}, {"$set": {"payment_status": "paid", "status": "accepted"}})
+
+    return {
+        "status": status.status,
+        "payment_status": status.payment_status,
+        "amount_total": status.amount_total,
+        "currency": status.currency,
+        "order_id": (tx or {}).get("order_id"),
+    }
+
+
+@api_router.post("/webhook/stripe")
+async def stripe_webhook(request: Request):
+    body = await request.body()
+    sig = request.headers.get("Stripe-Signature", "")
+    host_url = str(request.base_url)
+    stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=f"{host_url.rstrip('/')}/api/webhook/stripe")
+    try:
+        evt = await stripe_checkout.handle_webhook(body, sig)
+    except Exception as e:
+        logger.warning(f"Webhook parse error: {e}")
+        return {"ok": False}
+    if evt.payment_status == "paid" and evt.metadata.get("order_id"):
+        oid = evt.metadata["order_id"]
+        await db.orders.update_one({"id": oid}, {"$set": {"payment_status": "paid", "status": "accepted"}})
+        await db.payment_transactions.update_one(
+            {"session_id": evt.session_id}, {"$set": {"payment_status": "paid"}}
+        )
+    return {"ok": True}
+
+
+# ---------- ROUTER & MIDDLEWARE ----------
+app.include_router(api_router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
@@ -191,20 +725,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
-
 
 @app.on_event("startup")
 async def startup_seed():
-    # Always reseed catalog data (categories, products, promotions, stores) to ensure schema alignment.
-    # Orders are preserved.
     from seed_data import seed_all
     await seed_all(db)
-    logger.info("Database seeded / refreshed with catalog data")
+    logger.info(f"Catalog seeded. Admin allowlist: {ADMIN_EMAILS}")
 
 
 @app.on_event("shutdown")

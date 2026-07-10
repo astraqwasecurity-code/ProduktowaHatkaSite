@@ -210,15 +210,23 @@ STORES = [
 
 
 async def seed_all(db):
+    from datetime import datetime, timezone
+    now_iso = datetime.now(timezone.utc).isoformat()
+
     await db.categories.delete_many({})
     await db.categories.insert_many(CATEGORIES)
     await db.products.delete_many({})
-    # Ensure fields present
     for p in PRODUCTS:
         p.setdefault("tags", [])
-        p.setdefault("in_stock", True)
+        p.setdefault("available", True)
         p.setdefault("is_promo", False)
         p.setdefault("is_new", False)
+        p.setdefault("is_hit", "хіт" in p.get("tags", []))
+        p.setdefault("brand", "Хатка" if "хіт" in p.get("tags", []) else None)
+        p.setdefault("popularity", 100 if p.get("is_hit") else 50)
+        p.setdefault("promo_start", None)
+        p.setdefault("promo_end", None)
+        p.setdefault("created_at", now_iso)
     await db.products.insert_many(PRODUCTS)
     await db.promotions.delete_many({})
     await db.promotions.insert_many(PROMOTIONS)

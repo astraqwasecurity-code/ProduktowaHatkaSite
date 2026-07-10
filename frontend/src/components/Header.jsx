@@ -56,15 +56,6 @@ export default function Header() {
 
   return (
     <>
-      {/* Demo banner */}
-      <div
-        className="w-full bg-[#1E392A] dark:bg-[#0E1712] text-[#FDFBF7] text-xs sm:text-sm py-2 px-4 text-center font-medium"
-        data-testid="demo-banner"
-      >
-        <span className="pill bg-[#E9C46A] text-[#1E392A] mr-2">DEMO</span>
-        {t("header.demoBanner")}
-      </div>
-
       {/* City-not-served banner */}
       {!city.hasStores && (
         <div className="w-full bg-[#E9C46A] text-[#1E392A] text-xs sm:text-sm py-1.5 px-4 text-center font-semibold" data-testid="city-notice">

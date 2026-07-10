@@ -1,0 +1,62 @@
+{
+  "summary": "Iteration 4 verified: full auth (401 guards + admin bearer/cookie), admin CRUD (products, orders, stats), CSV import (create/update/skip/template), catalog filters (brand/price_range/available/sort), Stripe checkout session creation, orders payment_status logic, and complete frontend admin panel + /checkout page flow. Backend 27/27 pytest tests pass. Frontend admin routes render with cookie; checkout submit posts order and shows success.",
+  "tested_scope": ["backend", "frontend", "integration", "auth", "stripe"],
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/checkout/session", "issue": "Stripe test-mode requires total >= ~50¢ USD (~20₴). Small totals produce a 500 (InvalidRequestError). Consider surfacing a friendlier 400 with a clear message in that edge case."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "passed": [
+    "AUTH: GET /api/auth/me without cookie → 401",
+    "AUTH: POST /api/auth/session invalid session_id → 401",
+    "AUTH: GET /api/auth/me with Bearer test admin token → 200, role=admin",
+    "ADMIN GUARDS: /api/admin/orders, /admin/stats, /admin/import/template, POST /admin/products, POST /admin/products/import → all 401 without auth",
+    "ADMIN CRUD: /admin/stats returns products/orders/new_orders/categories counts",
+    "ADMIN CRUD: POST /admin/products creates p_* id; PUT updates; DELETE removes",
+    "ADMIN CRUD: PATCH /admin/orders/{id}/status → status transitions to 'accepted'",
+    "CATALOG FILTERS: sort=price_asc / price_desc / new / brand / price_min-max / available_only all behave correctly",
+    "ORDERS PAYMENT: cash → payment_status='not_applicable'; online → payment_status='pending'",
+    "STRIPE: POST /checkout/session (total=250₴) returns {url,session_id}; payment_transactions row created; GET /checkout/status/{sid} returns payment_status",
+    "CSV IMPORT: first upload created:1; re-upload same name updated:1, created:0; invalid rows (empty name, non-numeric price) → skipped[]",
+    "FRONTEND: Homepage HTML contains no 'DEMO' string; no [data-testid=demo-banner]; footer has no 'Демонстраційний'",
+    "FRONTEND: /admin/login renders admin-login-google button",
+    "FRONTEND: /admin without cookie → redirects to /admin/login",
+    "FRONTEND: with session_token cookie /admin=admin-overview, /admin/products=admin-products-page, /admin/orders=admin-orders-page, /admin/import=admin-import-page (all 4 testids found)",
+    "FRONTEND CHECKOUT: cart 'Оформити' -> /checkout page renders with all 8 testids (checkout-name, checkout-phone, checkout-pickup, checkout-delivery, checkout-pay-cash, checkout-pay-card, checkout-pay-online, checkout-submit)",
+    "FRONTEND CHECKOUT SUBMIT (cash+pickup): POST /api/orders → 200, order body correct (payment_status=not_applicable), redirect to /checkout/success, cart cleared (badge gone), 'Дякуємо!' shown",
+    "REGRESSION: /stores renders 8 store-card-* entries; existing catalog & add-to-cart badge flow work"
+  ],
+  "failed": [],
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Optional) In /api/checkout/session, catch stripe.InvalidRequestError for below-minimum totals and return 400 with an explanatory message (e.g. 'Мінімальна сума для онлайн-оплати ~20 ₴') instead of 500.",
+    "(Optional cosmetic - from iteration 3) Homepage hero still shows hardcoded '4 stores' while /api/stores has 8. Consider deriving dynamically."
+  ],
+  "critical_code_review_comments": [
+    "server.py getting large (~740 lines). Consider splitting auth, admin, csv, stripe into separate routers/modules to stay under the 700-line guideline.",
+    "auth_session cookie is set with SameSite=None+Secure which is correct for cross-origin, but note that STRIPE_API_KEY is a fake placeholder 'sk_test_emergent' (per .env). Real test keys should be used before shipping — Stripe still worked in this test env because Emergent's integration accepts that value.",
+    "server.py checkout_session: no error handling around StripeCheckout.create_checkout_session (raises CheckoutError -> uncaught -> 500). Wrap in try/except and return HTTP 400 with detail for InvalidRequestError.",
+    "server.py CSV import: category_slug fallback to 'grocery' silently — if that slug doesn't exist products may reference a non-existent category. Consider validating and adding to skipped[] instead.",
+    "CSV import: `is_promo` set to bool(_parse_float(old_price)) — a legitimate old_price of 0.0 would evaluate False (unlikely but sharp edge)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (expanded to 27 tests covering auth, admin, filters, stripe, csv)",
+    "/app/memory/test_credentials.md (added persistent admin session token)"
+  ],
+  "success_rate": {"backend": "100% (27/27 pytest)", "frontend": "100% (all iteration-4 flows: home-no-demo, admin-login, admin-protect, 4 admin subpages, checkout nav + submit)"},
+  "test_credentials": "admin@produktovahatka.ua / session_token cookie value 'test_session_token_iter4_stable' (also accepted as Authorization: Bearer). Pre-seeded in Mongo test_database.user_sessions.",
+  "seed_data_creation": "Mongo: admin user (user_id=test-admin-1737000000) + user_sessions row. Several TEST_* orders and products created; TEST_AdminProduct is deleted at end of its test. TEST_CsvItem/TEST_CsvItem2 products left in DB after import tests (idempotent).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iteration 4 (auth + admin + Stripe + CSV + checkout page) fully verified. Admin session token 'test_session_token_iter4_stable' is persistent in Mongo (7-day expiry). Run backend regression: REACT_APP_BACKEND_URL=... pytest /app/backend/tests/backend_test.py -v. Frontend admin testids: admin-overview, admin-products-page, admin-orders-page, admin-import-page. Cart→Checkout uses data-testid='cart-checkout-button' (not cart-submit). Stripe requires total ≥ ~20₴ due to 50¢ USD minimum.",
+  "rca_of_the_issue": "No blocking issues. The only anomaly encountered during testing (Stripe 500 on 10₴ order) is a Stripe minimum-amount constraint, not a bug; recommendation is to catch InvalidRequestError and return 400."
+}
