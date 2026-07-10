@@ -657,7 +657,15 @@ async def create_checkout(payload: CheckoutSessionCreate, request: Request):
         cancel_url=cancel_url,
         metadata={"order_id": order["id"], "customer_phone": order["phone"]},
     )
-    session = await stripe_checkout.create_checkout_session(req)
+    try:
+        session = await stripe_checkout.create_checkout_session(req)
+    except Exception as e:
+        msg = str(e)
+        # Stripe minimum amount: ~50¢ USD (~20₴). Surface a friendlier 400.
+        if "amount" in msg.lower() or "minimum" in msg.lower():
+            raise HTTPException(status_code=400, detail="Мінімальна сума для онлайн-оплати — приблизно 20 ₴. Оберіть готівку/картку при отриманні.")
+        logger.exception("Stripe checkout error")
+        raise HTTPException(status_code=502, detail="Помилка платіжної системи. Спробуйте пізніше.")
 
     await db.payment_transactions.insert_one({
         "session_id": session.session_id,
