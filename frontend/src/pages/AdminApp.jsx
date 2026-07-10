@@ -1,13 +1,19 @@
-import { useEffect, useState } from "react";
 import { Link, Route, Routes, NavLink, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
-  LayoutDashboard, Package, ClipboardList, Upload, LogOut, Home, Plus, Pencil, Trash2,
-  Search, Save, X, Download, ArrowLeft, CircleCheck, Tag,
+  LayoutDashboard, Package, ClipboardList, Upload, LogOut, Plus, Pencil, Trash2,
+  Search, Save, X, Download, CircleCheck, Bell, Settings, Tag, BookOpen, PlayCircle, Home as HomeIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { BRAND } from "@/constants/brand";
+import { useEffect, useState } from "react";
+import AdminNotifications from "@/pages/admin/AdminNotifications";
+import AdminSettings from "@/pages/admin/AdminSettings";
+import AdminHomepage from "@/pages/admin/AdminHomepage";
+import AdminPromocodes from "@/pages/admin/AdminPromocodes";
+import AdminHelp from "@/pages/admin/AdminHelp";
+import AdminDemoScenario from "@/pages/admin/AdminDemoScenario";
 
 const ORDER_STATUSES = [
   { v: "new", l: "Новий", color: "#0EA5E9" },
@@ -26,7 +32,13 @@ function AdminLayout({ children }) {
     { to: "/admin", end: true, icon: LayoutDashboard, label: "Огляд" },
     { to: "/admin/products", icon: Package, label: "Товари" },
     { to: "/admin/orders", icon: ClipboardList, label: "Замовлення" },
+    { to: "/admin/promocodes", icon: Tag, label: "Промокоди" },
     { to: "/admin/import", icon: Upload, label: "Імпорт CSV" },
+    { to: "/admin/homepage", icon: HomeIcon, label: "Головна" },
+    { to: "/admin/settings", icon: Settings, label: "Магазин" },
+    { to: "/admin/notifications", icon: Bell, label: "Сповіщення" },
+    { to: "/admin/demo", icon: PlayCircle, label: "Демо-сценарій" },
+    { to: "/admin/help", icon: BookOpen, label: "Інструкція" },
   ];
 
   return (
@@ -378,6 +390,8 @@ function Toggle({ label, value, onChange, testId }) {
 function AdminOrders() {
   const [orders, setOrders] = useState([]);
   const [filter, setFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   const load = () => api.get("/admin/orders", { withCredentials: true }).then((r) => setOrders(r.data));
   useEffect(() => { load(); }, []);
@@ -388,13 +402,35 @@ function AdminOrders() {
     load();
   };
 
+  const exportCsv = async () => {
+    const params = new URLSearchParams();
+    if (dateFrom) params.set("date_from", dateFrom);
+    if (dateTo) params.set("date_to", dateTo);
+    if (filter !== "all") params.set("status", filter);
+    const r = await api.get(`/admin/orders/export.csv?${params}`, { withCredentials: true, responseType: "blob" });
+    const url = URL.createObjectURL(new Blob([r.data]));
+    const a = document.createElement("a"); a.href = url; a.download = `orders_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Експорт готовий");
+  };
+
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
 
   return (
     <div className="space-y-4" data-testid="admin-orders-page">
-      <div>
-        <p className="text-xs uppercase tracking-widest hatka-muted font-bold">Замовлення</p>
-        <h1 className="font-display font-black text-3xl">Список заявок</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs uppercase tracking-widest hatka-muted font-bold">Замовлення</p>
+          <h1 className="font-display font-black text-3xl">Список заявок</h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="px-3 py-2 border hatka-border rounded-lg hatka-surface hatka-text text-sm" data-testid="orders-date-from" />
+          <span className="hatka-muted">—</span>
+          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="px-3 py-2 border hatka-border rounded-lg hatka-surface hatka-text text-sm" data-testid="orders-date-to" />
+          <button onClick={exportCsv} className="bg-[#E9C46A] text-[#1E392A] px-3 py-2 rounded-lg font-bold text-sm inline-flex items-center gap-1.5" data-testid="orders-export-csv">
+            <Download className="w-4 h-4" /> Експорт CSV
+          </button>
+        </div>
       </div>
       <div className="flex flex-wrap gap-2">
         <button onClick={() => setFilter("all")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border-2 ${filter === "all" ? "bg-[#2A4D3E] text-white border-[#2A4D3E]" : "hatka-border hatka-text"}`} data-testid="admin-order-filter-all">Усі ({orders.length})</button>
@@ -526,7 +562,13 @@ export default function AdminApp() {
         <Route index element={<AdminOverview />} />
         <Route path="products" element={<AdminProducts />} />
         <Route path="orders" element={<AdminOrders />} />
+        <Route path="promocodes" element={<AdminPromocodes />} />
         <Route path="import" element={<AdminImport />} />
+        <Route path="homepage" element={<AdminHomepage />} />
+        <Route path="settings" element={<AdminSettings />} />
+        <Route path="notifications" element={<AdminNotifications />} />
+        <Route path="demo" element={<AdminDemoScenario />} />
+        <Route path="help" element={<AdminHelp />} />
       </Routes>
     </AdminLayout>
   );

@@ -115,11 +115,13 @@ class OrderCreate(BaseModel):
     payment_method: str = "cash"  # 'cash' | 'card_on_delivery' | 'online'
     items: List[OrderItem]
     total: float
+    promocode: Optional[str] = None
 
 
 class Order(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    order_number: int = 0
     customer_name: str
     phone: str
     delivery_type: str
@@ -129,11 +131,80 @@ class Order(BaseModel):
     contact_method: str = "phone"
     comment: Optional[str] = ""
     payment_method: str = "cash"
-    payment_status: str = "pending"  # pending | paid | failed | not_applicable
+    payment_status: str = "pending"
     items: List[OrderItem]
+    subtotal: float = 0
+    delivery_cost: float = 0
+    promocode: Optional[str] = None
+    discount: float = 0
     total: float
-    status: str = "new"  # new | accepted | preparing | ready | delivered | cancelled
+    status: str = "new"
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class Promocode(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    code: str
+    kind: str  # 'percent' | 'fixed'
+    value: float
+    start_at: Optional[str] = None
+    end_at: Optional[str] = None
+    min_order: float = 0
+    usage_limit: int = 0  # 0 = unlimited
+    used_count: int = 0
+    active: bool = True
+
+
+class PromocodeWrite(BaseModel):
+    code: str
+    kind: str
+    value: float
+    start_at: Optional[str] = None
+    end_at: Optional[str] = None
+    min_order: float = 0
+    usage_limit: int = 0
+    active: bool = True
+
+
+class StoreSettings(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = "main"
+    shop_name: str = "Продуктова Хатка"
+    phone: str = "+380958670435"
+    address: str = "м. Суми"
+    hours: str = "Пн-Нд: 8:00-21:00"
+    min_order: float = 0
+    delivery_cost: float = 0
+    free_delivery_from: float = 500
+    pickup_enabled: bool = True
+    delivery_enabled: bool = True
+    delivery_zones: List[str] = []
+    show_en_language: bool = True
+
+
+class NotificationConfig(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = "main"
+    telegram_bot_token: Optional[str] = None
+    telegram_chat_id: Optional[str] = None
+    owner_email: Optional[str] = None
+    enabled: bool = False
+
+
+class HomepageContent(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = "main"
+    hero_title: str = "Затишок хатки."
+    hero_subtitle: str = "Свіжість фермерська."
+    hero_description: str = "Домашня випічка BakeryHouse, овочі з місцевих ферм, готова їжа як у бабусі."
+    hero_button_text: str = "Каталог товарів"
+    hero_button_link: str = "/catalog"
+    promo_banner_enabled: bool = True
+    promo_banner_text: str = "Знижки до 30% на овочі та фрукти!"
+    promo_banner_link: str = "/promotions"
+    weekly_deals_enabled: bool = True
+    weekly_deals_title: str = "Гарячі пропозиції"
 
 
 class OrderStatusUpdate(BaseModel):
@@ -323,15 +394,109 @@ async def get_stores():
     return docs
 
 
+# ---------- HELPERS ----------
+async def _send_telegram_notification(text: str):
+    cfg = await db.notifications_config.find_one({"id": "main"}, {"_id": 0})
+    if not cfg or not cfg.get("enabled") or not cfg.get("telegram_bot_token") or not cfg.get("telegram_chat_id"):
+        return
+    try:
+        async with httpx.AsyncClient(timeout=10) as http:
+            await http.post(
+                f"https://api.telegram.org/bot{cfg['telegram_bot_token']}/sendMessage",
+                json={"chat_id": cfg["telegram_chat_id"], "text": text, "parse_mode": "HTML"},
+            )
+    except Exception as e:
+        logger.warning(f"Telegram notify failed: {e}")
+
+
+async def _apply_promocode(code: Optional[str], subtotal: float):
+    if not code:
+        return 0.0, None
+    pc = await db.promocodes.find_one({"code": code.upper(), "active": True}, {"_id": 0})
+    if not pc:
+        raise HTTPException(status_code=400, detail="Промокод не знайдено або неактивний")
+    now = datetime.now(timezone.utc)
+    for f in ["start_at", "end_at"]:
+        if pc.get(f):
+            try:
+                dt = datetime.fromisoformat(pc[f].replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                if f == "start_at" and dt > now:
+                    raise HTTPException(status_code=400, detail="Промокод ще не активний")
+                if f == "end_at" and dt < now:
+                    raise HTTPException(status_code=400, detail="Термін дії промокода вичерпано")
+            except HTTPException:
+                raise
+            except Exception:
+                pass
+    if pc.get("min_order", 0) > subtotal:
+        raise HTTPException(status_code=400, detail=f"Мінімальна сума для промокода: {pc['min_order']} ₴")
+    if pc.get("usage_limit", 0) and pc.get("used_count", 0) >= pc["usage_limit"]:
+        raise HTTPException(status_code=400, detail="Ліміт використання промокода вичерпано")
+
+    if pc["kind"] == "percent":
+        discount = round(subtotal * pc["value"] / 100, 2)
+    else:
+        discount = min(pc["value"], subtotal)
+    return discount, pc["code"]
+
+
 # ---------- ORDERS ----------
 @api_router.post("/orders", response_model=Order)
 async def create_order(payload: OrderCreate):
-    order = Order(**payload.model_dump())
+    settings = await db.store_settings.find_one({"id": "main"}, {"_id": 0}) or {}
+    subtotal = sum(i.price * i.quantity for i in payload.items)
+
+    if settings.get("min_order", 0) > subtotal:
+        raise HTTPException(status_code=400, detail=f"Мінімальна сума замовлення: {settings['min_order']} ₴")
+
+    discount, code_used = await _apply_promocode(payload.promocode, subtotal)
+
+    delivery_cost = 0.0
+    if payload.delivery_type == "delivery" and settings.get("delivery_enabled", True):
+        free_from = settings.get("free_delivery_from", 0)
+        if free_from == 0 or subtotal < free_from:
+            delivery_cost = float(settings.get("delivery_cost", 0))
+
+    total = round(subtotal - discount + delivery_cost, 2)
+
+    # Assign incremental order number
+    counter = await db.counters.find_one_and_update(
+        {"_id": "orders"}, {"$inc": {"seq": 1}}, upsert=True, return_document=True
+    )
+    order_number = (counter or {}).get("seq", 1)
+
+    order = Order(
+        order_number=order_number,
+        subtotal=subtotal,
+        delivery_cost=delivery_cost,
+        promocode=code_used,
+        discount=discount,
+        **payload.model_dump(exclude={"total", "promocode"}),
+    )
+    order.total = total
     if order.payment_method != "online":
         order.payment_status = "not_applicable"
-    doc = order.model_dump()
-    await db.orders.insert_one(doc)
-    logger.info(f"New order created: {order.id} for {order.customer_name} (payment={order.payment_method})")
+
+    await db.orders.insert_one(order.model_dump())
+    if code_used:
+        await db.promocodes.update_one({"code": code_used}, {"$inc": {"used_count": 1}})
+    logger.info(f"Order #{order_number} ({order.id}) for {order.customer_name}, total={total}")
+
+    # Telegram notification
+    items_txt = "\n".join([f"• {i.name} × {i.quantity} = {i.price*i.quantity:.2f} ₴" for i in order.items])
+    notif = (
+        f"🛒 <b>Нове замовлення №{order_number}</b>\n"
+        f"👤 {order.customer_name}\n☎️ {order.phone}\n"
+        f"💰 <b>{total:.2f} ₴</b>"
+        f"{f' (знижка -{discount:.2f} ₴)' if discount else ''}\n"
+        f"🚚 {order.delivery_type}"
+        f"{f' | {order.address}' if order.address else ''}\n\n"
+        f"{items_txt}\n\n"
+        f"💳 {order.payment_method}"
+    )
+    await _send_telegram_notification(notif)
     return order
 
 
@@ -340,6 +505,32 @@ async def get_order(order_id: str):
     doc = await db.orders.find_one({"id": order_id}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Замовлення не знайдено")
+    return doc
+
+
+# ---------- PROMOCODES (public validate) ----------
+@api_router.post("/promocodes/validate")
+async def validate_promocode(code: str, subtotal: float):
+    discount, code_used = await _apply_promocode(code, subtotal)
+    return {"code": code_used, "discount": discount, "final": round(subtotal - discount, 2)}
+
+
+# ---------- PUBLIC SETTINGS ----------
+@api_router.get("/settings/store", response_model=StoreSettings)
+async def get_store_settings():
+    doc = await db.store_settings.find_one({"id": "main"}, {"_id": 0})
+    if not doc:
+        doc = StoreSettings().model_dump()
+        await db.store_settings.insert_one(doc)
+    return doc
+
+
+@api_router.get("/settings/homepage", response_model=HomepageContent)
+async def get_homepage():
+    doc = await db.homepage_content.find_one({"id": "main"}, {"_id": 0})
+    if not doc:
+        doc = HomepageContent().model_dump()
+        await db.homepage_content.insert_one(doc)
     return doc
 
 
@@ -721,6 +912,126 @@ async def stripe_webhook(request: Request):
             {"session_id": evt.session_id}, {"$set": {"payment_status": "paid"}}
         )
     return {"ok": True}
+
+
+# ---------- ADMIN SETTINGS / NOTIFICATIONS / HOMEPAGE ----------
+@api_router.put("/admin/settings/store", response_model=StoreSettings)
+async def admin_set_store_settings(payload: StoreSettings, _admin: User = Depends(require_admin)):
+    doc = payload.model_dump()
+    doc["id"] = "main"
+    await db.store_settings.replace_one({"id": "main"}, doc, upsert=True)
+    return doc
+
+
+@api_router.put("/admin/settings/homepage", response_model=HomepageContent)
+async def admin_set_homepage(payload: HomepageContent, _admin: User = Depends(require_admin)):
+    doc = payload.model_dump()
+    doc["id"] = "main"
+    await db.homepage_content.replace_one({"id": "main"}, doc, upsert=True)
+    return doc
+
+
+@api_router.get("/admin/notifications", response_model=NotificationConfig)
+async def admin_get_notifications(_admin: User = Depends(require_admin)):
+    doc = await db.notifications_config.find_one({"id": "main"}, {"_id": 0})
+    if not doc:
+        doc = NotificationConfig().model_dump()
+        await db.notifications_config.insert_one(doc)
+    return doc
+
+
+@api_router.put("/admin/notifications", response_model=NotificationConfig)
+async def admin_set_notifications(payload: NotificationConfig, _admin: User = Depends(require_admin)):
+    doc = payload.model_dump()
+    doc["id"] = "main"
+    await db.notifications_config.replace_one({"id": "main"}, doc, upsert=True)
+    return doc
+
+
+@api_router.post("/admin/notifications/test")
+async def admin_test_notification(_admin: User = Depends(require_admin)):
+    await _send_telegram_notification("✅ <b>Тест-повідомлення від Продуктова Хатка</b>\nПідключення працює!")
+    return {"ok": True}
+
+
+# ---------- ADMIN PROMOCODES ----------
+@api_router.get("/admin/promocodes", response_model=List[Promocode])
+async def admin_list_promocodes(_admin: User = Depends(require_admin)):
+    docs = await db.promocodes.find({}, {"_id": 0}).to_list(500)
+    return docs
+
+
+@api_router.post("/admin/promocodes", response_model=Promocode)
+async def admin_create_promocode(payload: PromocodeWrite, _admin: User = Depends(require_admin)):
+    code = payload.code.strip().upper()
+    if await db.promocodes.find_one({"code": code}):
+        raise HTTPException(status_code=400, detail="Промокод уже існує")
+    pc = Promocode(id=f"pc_{uuid.uuid4().hex[:10]}", **payload.model_dump())
+    pc.code = code
+    await db.promocodes.insert_one(pc.model_dump())
+    return pc
+
+
+@api_router.put("/admin/promocodes/{pc_id}", response_model=Promocode)
+async def admin_update_promocode(pc_id: str, payload: PromocodeWrite, _admin: User = Depends(require_admin)):
+    existing = await db.promocodes.find_one({"id": pc_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Промокод не знайдено")
+    updated = {**existing, **payload.model_dump()}
+    updated["code"] = payload.code.strip().upper()
+    await db.promocodes.replace_one({"id": pc_id}, updated)
+    return updated
+
+
+@api_router.delete("/admin/promocodes/{pc_id}")
+async def admin_delete_promocode(pc_id: str, _admin: User = Depends(require_admin)):
+    await db.promocodes.delete_one({"id": pc_id})
+    return {"ok": True}
+
+
+# ---------- ADMIN CSV EXPORT ----------
+@api_router.get("/admin/orders/export.csv")
+async def admin_export_orders(
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    status: Optional[str] = None,
+    _admin: User = Depends(require_admin),
+):
+    q = {}
+    date_q = {}
+    if date_from:
+        date_q["$gte"] = date_from
+    if date_to:
+        date_q["$lte"] = date_to
+    if date_q:
+        q["created_at"] = date_q
+    if status:
+        q["status"] = status
+    docs = await db.orders.find(q, {"_id": 0}).sort("created_at", -1).to_list(5000)
+
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["№", "Дата", "Ім'я", "Телефон", "Адреса", "Товари", "Сума", "Знижка", "Доставка", "Статус", "Оплата"])
+    for o in docs:
+        items = " | ".join([f"{i['name']} × {i['quantity']}" for i in o.get("items", [])])
+        w.writerow([
+            o.get("order_number", ""),
+            o.get("created_at", ""),
+            o.get("customer_name", ""),
+            o.get("phone", ""),
+            o.get("address") or o.get("store_id") or "",
+            items,
+            o.get("total", 0),
+            o.get("discount", 0),
+            o.get("delivery_cost", 0),
+            o.get("status", ""),
+            o.get("payment_method", ""),
+        ])
+    return Response(
+        content=("\ufeff" + buf.getvalue()).encode("utf-8"),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="orders.csv"'},
+    )
 
 
 # ---------- ROUTER & MIDDLEWARE ----------

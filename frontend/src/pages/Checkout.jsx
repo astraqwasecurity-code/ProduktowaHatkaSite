@@ -66,6 +66,9 @@ export default function Checkout() {
     if (!form.customer_name.trim()) { toast.error("Вкажіть ім'я"); return; }
     if (!form.phone.trim()) { toast.error("Вкажіть телефон"); return; }
     if (form.delivery_type === "delivery" && !form.address.trim()) { toast.error("Вкажіть адресу доставки"); return; }
+    if (storeSettings.min_order > 0 && total < storeSettings.min_order) {
+      toast.error(`Мінімальна сума замовлення: ${storeSettings.min_order} ₴`); return;
+    }
 
     setSubmitting(true);
     try {
@@ -73,6 +76,7 @@ export default function Checkout() {
         ...form,
         items: items.map(({ product_id, name, price, quantity, weight }) => ({ product_id, name, price, quantity, weight })),
         total,
+        promocode: promoApplied?.code || null,
       });
       const order = orderResp.data;
 
@@ -163,10 +167,38 @@ export default function Checkout() {
               </li>
             ))}
           </ul>
-          <div className="border-t hatka-border pt-3 flex justify-between items-center mb-4">
-            <span className="text-sm hatka-muted font-semibold">Разом:</span>
-            <span className="font-display font-black text-2xl text-[#2A4D3E] dark:text-[#4faa82]" data-testid="checkout-total">{total.toFixed(2)} ₴</span>
+
+          {/* Promocode */}
+          <div className="mb-3">
+            {promoApplied ? (
+              <div className="flex items-center justify-between bg-emerald-50 dark:bg-emerald-900/20 border-2 border-emerald-300 dark:border-emerald-700 rounded-lg px-3 py-2 text-sm">
+                <span className="font-bold text-emerald-800 dark:text-emerald-300">✓ {promoApplied.code}</span>
+                <button type="button" onClick={removeProm} className="text-xs text-emerald-700 dark:text-emerald-400 underline">Прибрати</button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input value={promo} onChange={(e) => setPromo(e.target.value.toUpperCase())} placeholder="Промокод"
+                  className="flex-1 px-3 py-2 border hatka-border rounded-lg bg-transparent hatka-text text-sm" data-testid="checkout-promo-input" />
+                <button type="button" onClick={applyPromo} className="px-3 py-2 rounded-lg border-2 hatka-border font-bold text-xs" data-testid="checkout-promo-apply">Застосувати</button>
+              </div>
+            )}
           </div>
+
+          <div className="border-t hatka-border pt-3 space-y-1.5 text-sm mb-2">
+            <div className="flex justify-between"><span className="hatka-muted">Сума:</span><span className="font-semibold">{total.toFixed(2)} ₴</span></div>
+            {discount > 0 && <div className="flex justify-between text-emerald-700 dark:text-emerald-400"><span>Знижка:</span><span className="font-semibold">-{discount.toFixed(2)} ₴</span></div>}
+            {deliveryCost > 0 && <div className="flex justify-between"><span className="hatka-muted">Доставка:</span><span className="font-semibold">+{deliveryCost.toFixed(2)} ₴</span></div>}
+            {form.delivery_type === "delivery" && deliveryCost === 0 && total > 0 && (
+              <div className="flex justify-between text-emerald-700 dark:text-emerald-400"><span>Доставка:</span><span className="font-semibold">Безкоштовно</span></div>
+            )}
+          </div>
+          <div className="border-t hatka-border pt-3 flex justify-between items-center mb-4">
+            <span className="text-sm hatka-muted font-semibold">До сплати:</span>
+            <span className="font-display font-black text-2xl text-[#2A4D3E] dark:text-[#4faa82]" data-testid="checkout-total">{finalTotal.toFixed(2)} ₴</span>
+          </div>
+          {storeSettings.min_order > 0 && total < storeSettings.min_order && (
+            <p className="text-xs text-[#D9383A] mb-2 font-semibold">Мінімальна сума замовлення: {storeSettings.min_order} ₴</p>
+          )}
           <button type="submit" disabled={submitting || items.length === 0} className="w-full bg-[#2A4D3E] hover:bg-[#1E392A] dark:bg-[#4faa82] dark:hover:bg-[#3f9a72] dark:text-[#0E1712] text-white py-3 rounded-xl font-bold disabled:opacity-60" data-testid="checkout-submit">
             {submitting ? "Обробка..." : form.payment_method === "online" ? "Перейти до оплати" : "Оформити замовлення"}
           </button>
